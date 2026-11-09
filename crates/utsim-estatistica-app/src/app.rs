@@ -1109,6 +1109,7 @@ impl App {
                     self.dialogo = Some(Dialogo::Simulacao {
                         caminho: p.display().to_string(),
                         replicacoes: String::new(),
+                        medicoes: false,
                     });
                 }
             }
