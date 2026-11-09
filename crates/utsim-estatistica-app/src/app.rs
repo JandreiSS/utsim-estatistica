@@ -296,7 +296,7 @@ impl App {
                 self.coluna_sel = None;
                 self.tela = Tela::Planilha;
                 self.sessao.avisar(format!(
-                    "{} aberto. Abra ou crie uma unidade (tela Unidade) para gravar e analisar.",
+                    "{} aberto. Abra ou crie uma unidade (tela Início) para gravar e analisar.",
                     caminho.display()
                 ));
                 true

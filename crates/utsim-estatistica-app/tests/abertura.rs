@@ -38,4 +38,8 @@ fn abertura_picture() {
     app.inicial = TelaInicial::default();
     let img = cap.imagem(3, |ui| app.draw(ui));
     conferir(&img, "estatistica_abertura");
+    // Uma tela baixa: "Onde fica salvo" continua à vista, ao lado das ações.
+    cap.size = vec2(1280.0, 720.0);
+    let img = cap.imagem(3, |ui| app.draw(ui));
+    conferir(&img, "estatistica_abertura_1280x720");
 }
