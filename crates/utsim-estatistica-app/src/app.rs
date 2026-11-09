@@ -81,6 +81,8 @@ pub enum Dialogo {
     Simulacao {
         caminho: String,
         replicacoes: String,
+        /// Para um modelo: as medições de qualidade em vez dos indicadores.
+        medicoes: bool,
     },
     /// Abrir um modelo para gravar a proposta (com a trava).
     AbrirModelo {
@@ -306,6 +308,27 @@ impl App {
         }
     }
 
+    /// Grava a planilha aberta em `estatistica/exportados/<nome>.xlsx` da unidade.
+    pub fn exportar_xlsx(&mut self) -> Option<PathBuf> {
+        let Some(raiz) = self.sessao.unidade.as_ref().map(|u| u.raiz().to_path_buf()) else {
+            self.sessao.falhar("Abra uma unidade para exportar.");
+            return None;
+        };
+        let hoje = utsim_posto_ui::util::hoje();
+        match crate::exportar::gravar(&raiz, &self.planilha, &hoje) {
+            Ok(c) => {
+                self.sessao
+                    .avisar(format!("Planilha exportada em {}.", c.display()));
+                self.gravados = vec![c.clone()];
+                Some(c)
+            }
+            Err(e) => {
+                self.sessao.falhar(e);
+                None
+            }
+        }
+    }
+
     // --- simulação ----------------------------------------------------------------------
 
     /// Mostra a planilha simulada e grava na unidade.
@@ -335,17 +358,27 @@ impl App {
     }
 
     /// Roda o modelo (replicações) ou o experimento e abre a planilha (espera terminar).
-    pub fn abrir_simulacao(&mut self, caminho: &Path, reps: Option<u32>) -> bool {
+    pub fn abrir_simulacao(
+        &mut self,
+        caminho: &Path,
+        reps: Option<u32>,
+        leitura: crate::simulacao::Leitura,
+    ) -> bool {
         if self.sessao.unidade.is_none() {
             self.sessao.falhar("Abra uma unidade antes de simular.");
             return false;
         }
-        let r = crate::simulacao::abrir(caminho, reps);
+        let r = crate::simulacao::abrir(caminho, reps, leitura);
         self.receber_planilha(caminho, r)
     }
 
     /// Como [`App::abrir_simulacao`], num fio à parte (a janela segue respondendo).
-    pub fn simular_em_fundo(&mut self, caminho: PathBuf, reps: Option<u32>) {
+    pub fn simular_em_fundo(
+        &mut self,
+        caminho: PathBuf,
+        reps: Option<u32>,
+        leitura: crate::simulacao::Leitura,
+    ) {
         if self.simulando.is_some() {
             self.sessao.falhar("Já há uma simulação rodando.");
             return;
@@ -353,7 +386,7 @@ impl App {
         let (tx, rx) = std::sync::mpsc::channel();
         let c = caminho.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(crate::simulacao::abrir(&c, reps));
+            let _ = tx.send(crate::simulacao::abrir(&c, reps, leitura));
         });
         self.sessao
             .avisar(format!("Simulando {}…", caminho.display()));
@@ -659,7 +692,7 @@ impl App {
     /// Grava as colunas num CSV para o UTSim Qualidade e tenta abrir o Qualidade.
     pub fn enviar_qualidade(&mut self, f: Ferramenta, cols: &[usize]) -> Option<PathBuf> {
         let raiz = self.sessao.unidade.as_ref()?.raiz().to_path_buf();
-        let texto = match crate::qualidade::csv(&self.planilha, cols) {
+        let texto = match crate::qualidade::dados(f, &self.planilha, cols) {
             Ok(t) => t,
             Err(e) => {
                 self.sessao.falhar(e);
@@ -716,6 +749,9 @@ impl App {
                     }
                     if ui.button("Gravar planilha").clicked() {
                         self.gravar_planilha();
+                    }
+                    if ui.button("Exportar planilha em xlsx").clicked() {
+                        self.exportar_xlsx();
                     }
                     ui.menu_button("Abrir planilha", |ui| {
                         if self.lista.is_empty() {
@@ -814,6 +850,7 @@ impl App {
                         self.dialogo = Some(Dialogo::Simulacao {
                             caminho: String::new(),
                             replicacoes: String::new(),
+                            medicoes: false,
                         });
                     }
                     ui.separator();

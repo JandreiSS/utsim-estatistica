@@ -9,6 +9,9 @@
 //!   coluna `replicacao`. Todos os cenários usam as mesmas sementes por replicação
 //!   (números aleatórios comuns), então a comparação pode ser pareada.
 //!
+//! - **medições**: as características de qualidade medidas em cada peça (o campo
+//!   `quality` dos nós), uma linha por medição, como o UTSim Qualidade as vê.
+//!
 //! A origem fica "Simulado" com o caminho e o SHA-256 do arquivo do modelo.
 
 use std::path::{Path, PathBuf};
@@ -168,11 +171,74 @@ pub fn experimento(caminho: &Path) -> Result<Planilha, String> {
     Ok(p)
 }
 
-/// Roda o arquivo conforme o tipo: modelo (replicações) ou experimento.
-pub fn abrir(caminho: &Path, reps: Option<u32>) -> Result<Planilha, String> {
-    match tipo_arquivo(caminho)? {
-        TipoArquivo::Modelo => replicacoes(caminho, reps),
-        TipoArquivo::Experimento => experimento(caminho),
+/// As medições simuladas das características de qualidade dos nós (a mesma fonte do UTSim
+/// Qualidade, `utsim_qualidade_core::simulado`): uma linha por medição, em formato longo
+/// (replicação, item, objeto, característica, instante, valor).
+pub fn medicoes(caminho: &Path, reps: Option<u32>) -> Result<Planilha, String> {
+    let (texto, hash) = ler(caminho)?;
+    let m = Model::parse_in(&texto, caminho.parent())
+        .map_err(|e| format!("{}: {e}", caminho.display()))?;
+    let r = utsim_qualidade_core::simulado::rodar(&m, reps).map_err(|e| e.to_string())?;
+    if r.medicoes.is_empty() {
+        return Err(format!(
+            "{}: o modelo não mede nenhuma característica de qualidade (campo quality dos nós)",
+            caminho.display()
+        ));
+    }
+    let cabecalho = [
+        COL_REPLICACAO,
+        "item",
+        "objeto",
+        "caracteristica",
+        "instante",
+        "valor",
+    ]
+    .map(String::from)
+    .to_vec();
+    let linhas = r
+        .medicoes
+        .iter()
+        .map(|x| {
+            vec![
+                (x.replicacao + 1).to_string(),
+                x.item.to_string(),
+                x.objeto.clone(),
+                x.caracteristica.clone(),
+                num(x.instante),
+                num(x.valor),
+            ]
+        })
+        .collect();
+    let mut p = de_linhas(&format!("{} (medições)", m.name), Some(cabecalho), linhas);
+    p.origem = Origem::Simulado {
+        modelo: caminho.display().to_string(),
+        detalhe: format!(
+            "medições das características, {} replicações, semente {}",
+            r.replicacoes.len(),
+            m.run.seed
+        ),
+        hash,
+    };
+    Ok(p)
+}
+
+/// O que ler de um modelo.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Leitura {
+    /// Os indicadores do relatório, uma linha por replicação.
+    #[default]
+    Indicadores,
+    /// As medições das características de qualidade, uma linha por medição.
+    Medicoes,
+}
+
+/// Roda o arquivo conforme o tipo: modelo (indicadores por replicação ou medições) ou
+/// experimento.
+pub fn abrir(caminho: &Path, reps: Option<u32>, leitura: Leitura) -> Result<Planilha, String> {
+    match (tipo_arquivo(caminho)?, leitura) {
+        (TipoArquivo::Modelo, Leitura::Indicadores) => replicacoes(caminho, reps),
+        (TipoArquivo::Modelo, Leitura::Medicoes) => medicoes(caminho, reps),
+        (TipoArquivo::Experimento, _) => experimento(caminho),
     }
 }
 

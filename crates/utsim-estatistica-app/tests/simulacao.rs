@@ -63,7 +63,11 @@ fn replicacoes_viram_planilha_simulada_e_precisao_propoe_replicacoes() {
     let dir = tempfile::tempdir().unwrap();
     let (m, _) = arquivos(dir.path());
     let mut app = unidade(dir.path());
-    assert!(app.abrir_simulacao(&m, Some(6)), "{}", app.sessao.mensagem);
+    assert!(
+        app.abrir_simulacao(&m, Some(6), simulacao::Leitura::Indicadores),
+        "{}",
+        app.sessao.mensagem
+    );
     let p = app.planilha.clone();
     assert_eq!(app.tela, Tela::Planilha);
     assert!(!app.alterada, "a planilha simulada é gravada na unidade");
@@ -118,7 +122,11 @@ fn experimento_vira_planilha_longa_e_compara_cenarios_pareados() {
         simulacao::TipoArquivo::Experimento
     );
     let mut app = unidade(dir.path());
-    assert!(app.abrir_simulacao(&e, None), "{}", app.sessao.mensagem);
+    assert!(
+        app.abrir_simulacao(&e, None, simulacao::Leitura::Indicadores),
+        "{}",
+        app.sessao.mensagem
+    );
     let p = app.planilha.clone();
     assert_eq!(
         p.nomes()[..4],
@@ -318,7 +326,7 @@ fn telas_e_dialogos_da_simulacao_sem_janela() {
     app.tela = Tela::Modelo;
     quadros(&mut app, 2);
     // A simulação em segundo plano chega pela tela.
-    app.simular_em_fundo(e.clone(), None);
+    app.simular_em_fundo(e.clone(), None, simulacao::Leitura::Indicadores);
     for _ in 0..600 {
         quadros(&mut app, 1);
         if app.simulando.is_none() {
@@ -340,10 +348,12 @@ fn telas_e_dialogos_da_simulacao_sem_janela() {
         Dialogo::Simulacao {
             caminho: m.display().to_string(),
             replicacoes: "3".into(),
+            medicoes: true,
         },
         Dialogo::Simulacao {
             caminho: e.display().to_string(),
             replicacoes: String::new(),
+            medicoes: false,
         },
         Dialogo::AbrirModelo {
             caminho: m.display().to_string(),
@@ -363,4 +373,50 @@ fn telas_e_dialogos_da_simulacao_sem_janela() {
     assert_eq!(app.tela, Tela::Modelo);
     app.fechar_modelo();
     quadros(&mut app, 2);
+}
+
+#[test]
+fn medicoes_de_qualidade_e_exportacao_xlsx() {
+    let dir = tempfile::tempdir().unwrap();
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/inspecao_e_retrabalho.ron");
+    let m = dir.path().join("inspecao.ron");
+    std::fs::copy(&ex, &m).unwrap();
+    let mut app = unidade(dir.path());
+    assert!(
+        app.abrir_simulacao(&m, Some(2), simulacao::Leitura::Medicoes),
+        "{}",
+        app.sessao.mensagem
+    );
+    let p = app.planilha.clone();
+    assert_eq!(
+        p.nomes(),
+        [
+            "replicacao",
+            "item",
+            "objeto",
+            "caracteristica",
+            "instante",
+            "valor"
+        ]
+        .map(String::from)
+        .to_vec()
+    );
+    let v = p.valores(p.indice("valor").unwrap());
+    assert!(v.len() > 50, "{} medições", v.len());
+    let media = v.iter().sum::<f64>() / v.len() as f64;
+    assert!((media - 25.0).abs() < 0.05, "diâmetro médio {media}");
+    assert!(matches!(p.origem, Origem::Simulado { .. }));
+    // Um modelo sem características diz por quê.
+    let (fila, _) = arquivos(dir.path());
+    assert!(
+        simulacao::medicoes(&fila, Some(1))
+            .unwrap_err()
+            .contains("quality")
+    );
+
+    let c = app.exportar_xlsx().expect("exportado");
+    assert!(c.starts_with(dir.path().join("unidade")));
+    let lida = utsim_estatistica_app::importar::arquivo(&c, Some("Dados")).unwrap();
+    assert_eq!(lida.nomes(), p.nomes());
+    assert_eq!(lida.valores(lida.indice("valor").unwrap()), v);
 }

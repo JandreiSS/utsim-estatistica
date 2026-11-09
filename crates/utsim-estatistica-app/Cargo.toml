@@ -2,7 +2,7 @@
 name = "utsim-estatistica-app"
 description = "UTSim Estatística: planilha, análises estatísticas, gráficos e relatórios sobre dados da simulação, reais ou digitados (janela nativa)"
 # Own version and tag (`es-v<version>`), apart from the simulator (docs/plano_estatistica.md).
-version = "0.2.0"
+version = "0.2.1"
 edition.workspace = true
 # eframe 0.36 needs Rust 1.95.
 rust-version = "1.95"
@@ -32,6 +32,10 @@ utsim-model.workspace = true
 utsim-edit.workspace = true
 utsim-fit.workspace = true
 ron.workspace = true
+# Simulated measurements of the node characteristics (the same source as UTSim Qualidade).
+utsim-qualidade-core = { path = "../utsim-qualidade-core" }
+# Export the spreadsheet as xlsx (the pinned writer of the other crates).
+rust_xlsxwriter = { version = "=0.102.0", default-features = false }
 # The analysis recipes (pure `analises::run`), shared with the Seis Sigma until they move to
 # a common crate (docs/plano_estatistica.md, section 2).
 utsim-lss-core = { path = "../utsim-lss-core" }
@@ -47,7 +51,6 @@ egui_plot = { version = "=0.37.0", default-features = false }
 
 [dev-dependencies]
 tempfile = "=3.27.0"
-rust_xlsxwriter = { version = "=0.102.0", default-features = false }
 utsim-ui-tema = { workspace = true, features = ["captura"] }
 
 [target.'cfg(windows)'.build-dependencies]

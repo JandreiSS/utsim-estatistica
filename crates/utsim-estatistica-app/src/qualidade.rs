@@ -16,16 +16,23 @@ pub enum Ferramenta {
     Capacidade,
     Carta,
     Msa,
+    Pareto,
 }
 
 impl Ferramenta {
-    pub const TODAS: [Ferramenta; 3] = [Ferramenta::Capacidade, Ferramenta::Carta, Ferramenta::Msa];
+    pub const TODAS: [Ferramenta; 4] = [
+        Ferramenta::Capacidade,
+        Ferramenta::Carta,
+        Ferramenta::Msa,
+        Ferramenta::Pareto,
+    ];
 
     pub fn nome(self) -> &'static str {
         match self {
             Ferramenta::Capacidade => "Capacidade do processo",
             Ferramenta::Carta => "Cartas de controle",
             Ferramenta::Msa => "Análise do sistema de medição (MSA)",
+            Ferramenta::Pareto => "Pareto",
         }
     }
 
@@ -35,6 +42,7 @@ impl Ferramenta {
             Ferramenta::Capacidade => "capacidade",
             Ferramenta::Carta => "carta",
             Ferramenta::Msa => "msa",
+            Ferramenta::Pareto => "pareto",
         }
     }
 
@@ -56,8 +64,72 @@ impl Ferramenta {
                  sai no formato que ela vai ler: escolha as colunas peça, operador e valor, \
                  nessa ordem."
             }
+            Ferramenta::Pareto => {
+                "Hoje o Pareto do UTSim Qualidade sai da simulação (\"Simulação de qualidade\"); \
+                 a tela com dados próprios ainda vai entrar na área Ferramentas. O CSV já sai \
+                 no formato que ela vai ler: categoria;contagem, da maior para a menor. Escolha \
+                 a coluna das categorias (defeito, posto) e, se quiser, uma coluna de números \
+                 para somar no lugar de contar."
+            }
         }
     }
+}
+
+/// Os dados que a ferramenta espera: as colunas como estão, ou o Pareto já contado.
+pub fn dados(f: Ferramenta, p: &Planilha, cols: &[usize]) -> Result<String, String> {
+    match f {
+        Ferramenta::Pareto => pareto_csv(p, cols),
+        _ => csv(p, cols),
+    }
+}
+
+/// As categorias da primeira coluna escolhida com a contagem (ou a soma da segunda
+/// coluna, quando ela é de números), da maior para a menor.
+pub fn pareto(p: &Planilha, cols: &[usize]) -> Result<Vec<(String, f64)>, String> {
+    let &cat = cols.first().ok_or("escolha a coluna das categorias")?;
+    if cat >= p.colunas.len() {
+        return Err("coluna inexistente".into());
+    }
+    let peso = cols
+        .get(1)
+        .copied()
+        .filter(|&c| c < p.colunas.len() && p.colunas[c].tipo == crate::planilha::Tipo::Numero);
+    let mut v: Vec<(String, f64)> = Vec::new();
+    for l in 0..p.linhas() {
+        let nome = p.celula(l, cat).trim();
+        if nome.is_empty() {
+            continue;
+        }
+        let x = match peso {
+            Some(c) => match crate::planilha::numero(p.celula(l, c)) {
+                Some(x) => x,
+                None => continue,
+            },
+            None => 1.0,
+        };
+        match v.iter_mut().find(|(n, _)| n == nome) {
+            Some((_, s)) => *s += x,
+            None => v.push((nome.to_string(), x)),
+        }
+    }
+    if v.is_empty() {
+        return Err("a coluna das categorias está vazia".into());
+    }
+    v.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    Ok(v)
+}
+
+/// O CSV do Pareto: `categoria;contagem`, com vírgula decimal.
+pub fn pareto_csv(p: &Planilha, cols: &[usize]) -> Result<String, String> {
+    let mut t = String::from("categoria;contagem\n");
+    for (n, x) in pareto(p, cols)? {
+        t.push_str(&format!(
+            "{};{}\n",
+            n.replace(';', ","),
+            format!("{x}").replace('.', ",")
+        ));
+    }
+    Ok(t)
 }
 
 /// O programa do Qualidade: a versão ativa do launcher, senão ao lado deste programa.
@@ -146,6 +218,38 @@ pub fn gravar_csv(raiz: &Path, nome: &str, texto: &str) -> Result<PathBuf, Strin
 mod tests {
     use super::*;
     use crate::planilha::{Coluna, Tipo};
+
+    #[test]
+    fn pareto_conta_ou_soma_e_ordena() {
+        let mut p = Planilha::nova("t", 0);
+        p.colunas = vec![
+            Coluna::nova(
+                "defeito",
+                Tipo::Texto,
+                [
+                    "risco", "rebarba", "risco", "", "trinca", "risco", "rebarba",
+                ]
+                .map(String::from)
+                .to_vec(),
+            ),
+            Coluna::nova(
+                "custo",
+                Tipo::Numero,
+                ["1", "10", "1", "5", "2,5", "1", "10"]
+                    .map(String::from)
+                    .to_vec(),
+            ),
+        ];
+        assert_eq!(
+            pareto_csv(&p, &[0]).unwrap(),
+            "categoria;contagem\nrisco;3\nrebarba;2\ntrinca;1\n"
+        );
+        assert_eq!(
+            dados(Ferramenta::Pareto, &p, &[0, 1]).unwrap(),
+            "categoria;contagem\nrebarba;20\nrisco;3\ntrinca;2,5\n"
+        );
+        assert!(pareto(&p, &[]).is_err());
+    }
 
     #[test]
     fn csv_com_virgula_decimal() {

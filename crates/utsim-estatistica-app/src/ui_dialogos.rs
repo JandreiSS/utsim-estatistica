@@ -458,6 +458,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
         Dialogo::Simulacao {
             caminho,
             replicacoes,
+            medicoes,
         } => {
             ui.label("Arquivo .ron do UTSim: um modelo ou um experimento (cenários):");
             ui.add(egui::TextEdit::singleline(caminho).desired_width(400.0));
@@ -472,7 +473,16 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                         ui.label("Replicações (vazio: as do modelo):");
                         ui.add(egui::TextEdit::singleline(replicacoes).desired_width(60.0));
                     });
-                    ui.weak("Uma linha por replicação, uma coluna por indicador do relatório.");
+                    ui.radio_value(
+                        medicoes,
+                        false,
+                        "Indicadores: uma linha por replicação, uma coluna por indicador",
+                    );
+                    ui.radio_value(
+                        medicoes,
+                        true,
+                        "Medições de qualidade: uma linha por característica medida em cada peça",
+                    );
                 }
                 Some(crate::simulacao::TipoArquivo::Experimento) => {
                     ui.weak(
@@ -497,7 +507,12 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                 .add_enabled(tipo.is_some(), egui::Button::new("Simular e abrir"))
                 .clicked()
             {
-                app.simular_em_fundo(c, reps);
+                let leitura = if *medicoes {
+                    crate::simulacao::Leitura::Medicoes
+                } else {
+                    crate::simulacao::Leitura::Indicadores
+                };
+                app.simular_em_fundo(c, reps, leitura);
                 return true;
             }
             false
