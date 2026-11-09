@@ -300,3 +300,25 @@ fn operacoes_de_dados_e_csv_para_o_qualidade() {
         Some(32.4)
     );
 }
+
+#[test]
+fn utsim_abrir_carrega_o_arquivo_numa_planilha_nova() {
+    let dir = tempfile::tempdir().unwrap();
+    let c = dir.path().join("dados.csv");
+    std::fs::write(&c, CSV).unwrap();
+    // Sem unidade nenhuma: abre a planilha sem gravar.
+    let mut app = App::new(Some(dir.path().join("cfg.json")));
+    assert!(app.abrir_externo(&c), "{}", app.sessao.mensagem);
+    assert_eq!(app.tela, Tela::Planilha);
+    assert!(app.alterada && app.sessao.unidade.is_none());
+    assert_eq!(app.planilha.indice("tempo"), Some(4));
+    // Com uma unidade usada antes: abre a última unidade e grava a planilha nela.
+    let mut a = unidade(dir.path());
+    drop(a.sessao.unidade.take());
+    let mut b = App::new(Some(dir.path().join("cfg.json")));
+    assert!(b.abrir_externo(&c), "{}", b.sessao.mensagem);
+    assert!(b.sessao.unidade.is_some());
+    assert!(!b.alterada, "gravada na unidade");
+    assert_eq!(b.lista.len(), 1);
+    assert!(!a.abrir_externo(&dir.path().join("nao_existe.csv")));
+}

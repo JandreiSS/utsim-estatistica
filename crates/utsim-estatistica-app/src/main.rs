@@ -9,6 +9,16 @@ use utsim_estatistica_app::{App, TITULO};
 
 const ICONE: &[u8] = include_bytes!("../../../assets/icone/familia/estatistica_256.png");
 
+/// `--utsim-abrir=<arquivo>`, em qualquer posição (também depois de `--`).
+fn arquivo_a_abrir() -> Option<std::path::PathBuf> {
+    std::env::args()
+        .find_map(|a| {
+            a.strip_prefix("--utsim-abrir=")
+                .map(std::path::PathBuf::from)
+        })
+        .filter(|c| !c.as_os_str().is_empty())
+}
+
 fn main() -> ExitCode {
     if let Some(a) = std::env::args().nth(1) {
         match a.as_str() {
@@ -17,7 +27,10 @@ fn main() -> ExitCode {
                 return ExitCode::SUCCESS;
             }
             "--ajuda" | "--help" | "-h" => {
-                println!("utsim-estatistica\n  abre a janela do UTSim Estatística");
+                println!(
+                    "utsim-estatistica [--utsim-abrir=<arquivo.csv|arquivo.xlsx>]\n  abre a janela \
+                     do UTSim Estatística; com --utsim-abrir, já numa planilha com o arquivo"
+                );
                 return ExitCode::SUCCESS;
             }
             _ => {}
@@ -44,9 +57,11 @@ fn main() -> ExitCode {
         options,
         Box::new(|cc| {
             utsim_ui_tema::install(&cc.egui_ctx);
-            Ok(Box::new(App::new(
-                utsim_estatistica_app::app::arquivo_config(),
-            )))
+            let mut app = App::new(utsim_estatistica_app::app::arquivo_config());
+            if let Some(c) = arquivo_a_abrir() {
+                app.abrir_externo(&c);
+            }
+            Ok(Box::new(app))
         }),
     );
     match result {

@@ -269,6 +269,43 @@ impl App {
         }
     }
 
+    /// `--utsim-abrir=<arquivo>` (convenção da família): carrega um CSV ou xlsx como
+    /// planilha nova e abre nela. Sem unidade aberta, tenta a última unidade usada; se não
+    /// houver, a planilha fica aberta sem gravar e a barra pede uma unidade.
+    pub fn abrir_externo(&mut self, caminho: &Path) -> bool {
+        if self.sessao.unidade.is_none() {
+            let (ultima, autor) = (
+                self.sessao.config.ultima_unidade.clone(),
+                self.sessao.config.autor.clone(),
+            );
+            if !ultima.trim().is_empty() && Path::new(&ultima).is_dir() {
+                self.sessao.abrir(Path::new(&ultima), &autor);
+                self.recarregar_lista();
+            }
+        }
+        if self.sessao.unidade.is_some() {
+            return self.importar(caminho, None);
+        }
+        match crate::importar::arquivo(caminho, None) {
+            Ok(mut p) => {
+                p.adicionar_linhas(5);
+                self.planilha = p;
+                self.alterada = true;
+                self.coluna_sel = None;
+                self.tela = Tela::Planilha;
+                self.sessao.avisar(format!(
+                    "{} aberto. Abra ou crie uma unidade (tela Unidade) para gravar e analisar.",
+                    caminho.display()
+                ));
+                true
+            }
+            Err(e) => {
+                self.sessao.falhar(e);
+                false
+            }
+        }
+    }
+
     // --- simulação ----------------------------------------------------------------------
 
     /// Mostra a planilha simulada e grava na unidade.

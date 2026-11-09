@@ -50,8 +50,25 @@ pub fn lista(app: &mut App, ui: &mut egui::Ui) {
 
 pub fn planilha(app: &mut App, ui: &mut egui::Ui) {
     if app.sessao.unidade.is_none() {
-        ui.label("Abra uma unidade na tela Unidade.");
-        return;
+        // Uma planilha aberta por --utsim-abrir aparece mesmo sem unidade; gravar e
+        // analisar pedem a unidade.
+        let vazia = app
+            .planilha
+            .colunas
+            .iter()
+            .all(|c| c.celulas.iter().all(|x| x.trim().is_empty()));
+        ui.horizontal_wrapped(|ui| {
+            ui.colored_label(
+                egui::Color32::from_rgb(230, 160, 40),
+                "Nenhuma unidade aberta: abra ou crie uma para gravar a planilha e analisar.",
+            );
+            if ui.button("Ir para Unidade").clicked() {
+                app.tela = crate::app::Tela::Unidade;
+            }
+        });
+        if vazia {
+            return;
+        }
     }
     ui.horizontal_wrapped(|ui| {
         ui.label("Nome:");
