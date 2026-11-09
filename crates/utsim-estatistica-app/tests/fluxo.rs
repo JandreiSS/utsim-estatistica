@@ -1,0 +1,289 @@
+//! O fluxo do MVP sem janela: unidade, importação de CSV e xlsx, cada item dos menus,
+//! histórico que roda de novo, relatórios por análise e consolidado, CSV para o Qualidade.
+
+use std::path::Path;
+
+use utsim_estatistica_app::analise::{self, Grupo, Pedido, Tipo, Valor};
+use utsim_estatistica_app::app::{App, Tela, itens_do_menu};
+use utsim_estatistica_app::planilha::Tipo as TipoColuna;
+use utsim_estatistica_app::qualidade::Ferramenta;
+use utsim_estatistica_app::{importar, projeto};
+
+const CSV: &str = "maquina;turno;antes;depois;tempo;temperatura\n\
+M1;manhã;10,2;9,9;31,0;20,1\n\
+M1;tarde;10,6;10,1;32,4;21,0\n\
+M1;manhã;9,8;9,6;30,2;19,7\n\
+M1;tarde;10,4;10,0;31,9;20,8\n\
+M2;manhã;11,1;10,6;34,8;22,9\n\
+M2;tarde;11,4;10,9;35,1;23,4\n\
+M2;manhã;10,9;10,7;34,0;22,4\n\
+M2;tarde;11,6;11,0;36,2;23,9\n\
+M3;manhã;12,0;11,4;37,5;24,6\n\
+M3;tarde;12,3;11,9;38,1;25,3\n\
+M3;manhã;11,8;11,5;36,9;24,2\n\
+M3;tarde;12,5;12,1;38,8;25,8\n";
+
+fn unidade(dir: &Path) -> App {
+    let mut app = App::new(Some(dir.join("cfg.json")));
+    app.abrir_apps = false;
+    assert!(app.sessao.criar(&dir.join("unidade"), "Laboratório", "Ana"));
+    app
+}
+
+fn importar_csv(app: &mut App, dir: &Path) {
+    let c = dir.join("dados.csv");
+    std::fs::write(&c, CSV).unwrap();
+    assert!(app.importar(&c, None), "{}", app.sessao.mensagem);
+    assert_eq!(app.tela, Tela::Planilha);
+    assert!(!app.alterada);
+}
+
+#[test]
+fn cada_item_do_menu_roda_sobre_dados_importados() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = unidade(dir.path());
+    importar_csv(&mut app, dir.path());
+    let p = app.planilha.clone();
+    assert_eq!(p.colunas[0].tipo, TipoColuna::Texto);
+    assert_eq!(p.colunas[2].tipo, TipoColuna::Numero);
+    let col = |n: &str| Valor::Coluna(Some(n.into()));
+    let lista = |v: &[&str]| Valor::Colunas(v.iter().map(|s| s.to_string()).collect());
+    let mut feitos = 0;
+    for g in [
+        Grupo::Basica,
+        Grupo::Anova,
+        Grupo::NaoParametrica,
+        Grupo::Tabelas,
+        Grupo::Regressao,
+        Grupo::Poder,
+        Grupo::Graficos,
+    ] {
+        for t in itens_do_menu(g) {
+            let mut ped = Pedido::novo(t, &p);
+            match t {
+                Tipo::Anova | Tipo::Variancias | Tipo::KruskalWallis | Tipo::Mood => {
+                    ped.valores = vec![col("tempo"), col("maquina")];
+                }
+                Tipo::AnovaDois => ped.valores = vec![col("tempo"), col("maquina"), col("turno")],
+                Tipo::Friedman => ped.valores = vec![col("tempo"), col("turno"), col("maquina")],
+                Tipo::QuiQuadrado => ped.valores = vec![col("maquina"), col("turno")],
+                Tipo::TPareado | Tipo::Wilcoxon => ped.valores = vec![col("antes"), col("depois")],
+                Tipo::Regressao => {
+                    ped.valores = vec![col("tempo"), lista(&["temperatura", "antes"])]
+                }
+                _ => {}
+            }
+            if t == Tipo::Friedman {
+                // Cada bloco precisa de um valor por tratamento: as médias por máquina e turno.
+                let mut q = p.clone();
+                q.colunas = vec![
+                    utsim_estatistica_app::planilha::Coluna::nova(
+                        "tempo",
+                        TipoColuna::Numero,
+                        ["31", "32", "35", "35.5", "37", "38"]
+                            .map(String::from)
+                            .to_vec(),
+                    ),
+                    utsim_estatistica_app::planilha::Coluna::nova(
+                        "turno",
+                        TipoColuna::Texto,
+                        ["m", "t", "m", "t", "m", "t"].map(String::from).to_vec(),
+                    ),
+                    utsim_estatistica_app::planilha::Coluna::nova(
+                        "maquina",
+                        TipoColuna::Texto,
+                        ["M1", "M1", "M2", "M2", "M3", "M3"]
+                            .map(String::from)
+                            .to_vec(),
+                    ),
+                ];
+                let r = analise::executar(&ped, &q).unwrap_or_else(|e| panic!("{t:?}: {e}"));
+                assert!(r.valor("valor-p").is_some());
+                feitos += 1;
+                continue;
+            }
+            assert!(app.executar(&ped), "{t:?}: {}", app.sessao.mensagem);
+            let a = app.atual.as_ref().unwrap();
+            assert!(
+                !a.resultado.valores.is_empty() || !a.resultado.graficos.is_empty(),
+                "{t:?} sem resultado"
+            );
+            feitos += 1;
+        }
+    }
+    assert_eq!(feitos, Tipo::TODOS.len());
+    let u = app.sessao.unidade.as_ref().unwrap();
+    assert_eq!(projeto::historico(u).len(), Tipo::TODOS.len() - 1);
+}
+
+#[test]
+fn historico_roda_de_novo_e_avisa_quando_os_dados_mudam() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = unidade(dir.path());
+    importar_csv(&mut app, dir.path());
+    let ped = Pedido::novo(Tipo::TDuas, &app.planilha);
+    assert_eq!(ped.colunas_usadas(), vec!["antes", "depois"]);
+    assert!(app.executar(&ped));
+    let id = app.atual.as_ref().unwrap().registro.id.clone();
+    let p1 = app
+        .atual
+        .as_ref()
+        .unwrap()
+        .resultado
+        .valor("valor-p")
+        .unwrap();
+
+    // A mesma planilha: mesmo número, sem aviso.
+    assert!(app.rodar_de_novo(&id));
+    let a = app.atual.as_ref().unwrap();
+    assert_eq!(a.resultado.valor("valor-p").unwrap(), p1);
+    assert!(a.aviso.is_none());
+
+    // Muda um dado, grava e roda de novo: avisa.
+    app.planilha.definir(0, 2, "20");
+    app.alterada = true;
+    assert!(app.gravar_planilha());
+    assert!(app.rodar_de_novo(&id));
+    let a = app.atual.as_ref().unwrap();
+    assert!(a.aviso.is_some());
+    assert_ne!(a.resultado.valor("valor-p").unwrap(), p1);
+
+    // Outra pessoa abre a mesma unidade e vê o histórico.
+    let mut outra = App::new(Some(dir.path().join("cfg2.json")));
+    outra.abrir_apps = false;
+    assert!(outra.sessao.abrir(&dir.path().join("unidade"), "Bruno"));
+    outra.sincronizar();
+    assert_eq!(outra.lista.len(), 1);
+    assert_eq!(
+        projeto::historico(outra.sessao.unidade.as_ref().unwrap()).len(),
+        1
+    );
+    assert!(outra.rodar_de_novo(&id));
+}
+
+#[test]
+fn relatorios_por_analise_e_consolidado() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = unidade(dir.path());
+    importar_csv(&mut app, dir.path());
+    for t in [Tipo::Descritiva, Tipo::Anova, Tipo::Regressao] {
+        let mut ped = Pedido::novo(t, &app.planilha);
+        if t == Tipo::Anova {
+            ped.valores = vec![
+                Valor::Coluna(Some("tempo".into())),
+                Valor::Coluna(Some("maquina".into())),
+            ];
+        }
+        assert!(app.executar(&ped), "{}", app.sessao.mensagem);
+        let id = app.atual.as_ref().unwrap().registro.id.clone();
+        app.marcadas.insert(id);
+    }
+    let (h, p) = app.relatorio_atual().expect("relatório da análise");
+    let html = std::fs::read_to_string(&h).unwrap();
+    assert!(html.contains("UTSim Estatística"));
+    assert!(html.contains("Coeficientes"));
+    assert!(std::fs::read(&p).unwrap().starts_with(b"%PDF"));
+
+    let (h, p) = app
+        .relatorio_consolidado("Estudo do tempo de ciclo")
+        .expect("consolidado");
+    let html = std::fs::read_to_string(&h).unwrap();
+    for t in [
+        "Estudo do tempo de ciclo",
+        "Comparações de Tukey",
+        "Coeficientes",
+        "Resumo",
+    ] {
+        assert!(html.contains(t), "falta {t}");
+    }
+    assert!(!html.contains("Seis Sigma"));
+    let pdf = std::fs::read(&p).unwrap();
+    assert!(pdf.starts_with(b"%PDF") && pdf.len() > 4000);
+    if let Some(d) = std::env::var_os("UTSIM_CAPTURAS") {
+        let d = std::path::PathBuf::from(d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::copy(&p, d.join("estatistica_consolidado.pdf")).unwrap();
+        std::fs::copy(&h, d.join("estatistica_consolidado.html")).unwrap();
+    }
+}
+
+#[test]
+fn xlsx_escrito_por_outro_programa_e_lido() {
+    let dir = tempfile::tempdir().unwrap();
+    let c = dir.path().join("medidas.xlsx");
+    let mut wb = rust_xlsxwriter::Workbook::new();
+    let ws = wb.add_worksheet();
+    ws.set_name("Capa").unwrap();
+    ws.write_string(0, 0, "nada aqui").unwrap();
+    let ws = wb.add_worksheet();
+    ws.set_name("Medidas").unwrap();
+    ws.write_string(0, 0, "lote").unwrap();
+    ws.write_string(0, 1, "diâmetro & folga").unwrap();
+    ws.write_string(0, 2, "ok").unwrap();
+    for i in 0..10u32 {
+        ws.write_string(i + 1, 0, format!("L{}", i % 3)).unwrap();
+        ws.write_number(i + 1, 1, 10.0 + 0.1 * f64::from(i))
+            .unwrap();
+        ws.write_boolean(i + 1, 2, i % 2 == 0).unwrap();
+    }
+    // Uma linha com buraco no meio.
+    ws.write_number(12, 1, 99.5).unwrap();
+    wb.save(&c).unwrap();
+
+    let bytes = std::fs::read(&c).unwrap();
+    assert_eq!(
+        importar::abas_xlsx(&bytes).unwrap(),
+        vec!["Capa", "Medidas"]
+    );
+    let p = importar::xlsx("medidas.xlsx", &bytes, Some("Medidas")).unwrap();
+    assert_eq!(p.nomes(), vec!["lote", "diâmetro & folga", "ok"]);
+    assert_eq!(p.colunas[1].tipo, TipoColuna::Numero);
+    let v = p.valores(1);
+    assert_eq!(v.len(), 11);
+    assert!((v[3] - 10.3).abs() < 1e-12);
+    assert_eq!(v[10], 99.5);
+    assert_eq!(p.celula(11, 0), "");
+    assert_eq!(p.celula(0, 2), "VERDADEIRO");
+    assert!(p.origem.texto().contains("Medidas"));
+    assert!(importar::xlsx("m", &bytes, Some("Não existe")).is_err());
+
+    let mut app = unidade(dir.path());
+    assert!(app.importar(&c, Some("Medidas")), "{}", app.sessao.mensagem);
+    assert!(app.executar(&Pedido::novo(Tipo::Descritiva, &app.planilha)));
+}
+
+#[test]
+fn operacoes_de_dados_e_csv_para_o_qualidade() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = unidade(dir.path());
+    importar_csv(&mut app, dir.path());
+    let antes = app.planilha.indice("antes").unwrap();
+    let depois = app.planilha.indice("depois").unwrap();
+    let (v, r) = app.planilha.empilhar(&[antes, depois], "medida").unwrap();
+    assert_eq!(app.planilha.valores(v).len(), 24);
+    let i = app.planilha.calcular("medida * 2", "dobro").unwrap();
+    assert_eq!(app.planilha.valores(i).len(), 24);
+    // Agora uma ANOVA da medida empilhada pelo rótulo.
+    let ped = Pedido {
+        tipo: Tipo::Anova,
+        valores: vec![
+            Valor::Coluna(Some("medida".into())),
+            Valor::Coluna(Some(app.planilha.colunas[r].nome.clone())),
+        ],
+    };
+    assert!(app.executar(&ped), "{}", app.sessao.mensagem);
+
+    let tempo = app.planilha.indice("tempo").unwrap();
+    let c = app
+        .enviar_qualidade(Ferramenta::Carta, &[tempo])
+        .expect("CSV gravado");
+    assert!(c.starts_with(dir.path().join("unidade").join("estatistica")));
+    let t = std::fs::read_to_string(&c).unwrap();
+    assert!(t.starts_with("tempo\n31\n32.4\n"), "{t}");
+    let lido = utsim_quality::data::parse(&t);
+    assert_eq!(lido.rows.len(), 12);
+    assert_eq!(
+        utsim_quality::data::number(&lido.rows[1][0], lido.decimal_comma),
+        Some(32.4)
+    );
+}
