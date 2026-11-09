@@ -5,9 +5,7 @@
 use std::process::ExitCode;
 
 use eframe::egui;
-use utsim_estatistica_app::{App, TITULO};
-
-const ICONE: &[u8] = include_bytes!("../../../assets/icone/familia/estatistica_256.png");
+use utsim_estatistica_app::{App, ICONE, TITULO};
 
 /// `--utsim-abrir=<arquivo>`, em qualquer posição (também depois de `--`).
 fn arquivo_a_abrir() -> Option<std::path::PathBuf> {

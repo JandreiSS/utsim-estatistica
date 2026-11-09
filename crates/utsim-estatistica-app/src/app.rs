@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 use eframe::egui;
-use utsim_posto_ui::{Sessao, TelaInicial};
+use utsim_posto_ui::{Marca, Saida, Sessao, TelaInicial};
+use utsim_ui_tema::abertura::{Acao, Simbolo};
+use utsim_ui_tema::arquivos;
 
 use crate::analise::{self, Grupo, Pedido, Proposta, Resultado, Tipo};
 use crate::modelo::ModeloAberto;
@@ -698,7 +700,7 @@ impl App {
         let aberta = self.sessao.unidade.is_some();
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("Arquivo", |ui| {
-                if ui.button("Unidade…").clicked() {
+                if ui.button("Início (unidade)…").clicked() {
                     self.tela = Tela::Unidade;
                 }
                 ui.add_enabled_ui(aberta, |ui| {
@@ -889,7 +891,7 @@ impl App {
             ui.strong(crate::TITULO);
             ui.separator();
             if ui
-                .selectable_label(self.tela == Tela::Unidade, "Unidade")
+                .selectable_label(self.tela == Tela::Unidade, "Início")
                 .clicked()
             {
                 self.tela = Tela::Unidade;
@@ -941,17 +943,7 @@ impl App {
         egui::Panel::bottom("estado").show(ui, |ui| self.sessao.barra(ui));
         let ctx = ui.ctx().clone();
         egui::CentralPanel::default().show(ui, |ui| match self.tela {
-            Tela::Unidade => {
-                if self.inicial.ui(ui, &mut self.sessao) {
-                    self.recarregar_lista();
-                    self.tela = Tela::Planilha;
-                }
-                if self.sessao.unidade.is_some() {
-                    ui.add_space(16.0);
-                    ui.separator();
-                    crate::ui_planilha::lista(self, ui);
-                }
-            }
+            Tela::Unidade => self.abertura(ui),
             Tela::Planilha => crate::ui_planilha::planilha(self, ui),
             Tela::Resultado => crate::ui_resultado::resultado(self, ui),
             Tela::Historico => crate::ui_resultado::historico(self, ui),
@@ -961,8 +953,136 @@ impl App {
     }
 }
 
+/// O nome, a cor e o ícone do app na abertura (os mesmos do lançador).
+pub const MARCA: Marca = Marca {
+    nome: crate::TITULO,
+    subtitulo: "Análise estatística",
+    cor: egui::Color32::from_rgb(0x1F, 0xB5, 0xA3),
+    icone: Some(crate::ICONE),
+    modelo: "Abra um arquivo .ron para gravar nele o que a análise decidiu.",
+};
+
+impl App {
+    /// A abertura: a unidade, as ações do Estatística e as planilhas gravadas.
+    fn abertura(&mut self, ui: &mut egui::Ui) {
+        let simulando = self.simulando.is_some();
+        let extras = [
+            Acao::nova(
+                "nova_planilha",
+                Simbolo::Planilha,
+                "Nova planilha",
+                "Uma planilha vazia para digitar ou colar os dados.",
+            ),
+            Acao::nova(
+                "importar",
+                Simbolo::Importar,
+                "Importar dados",
+                "Traga um CSV ou uma planilha do Excel (.xlsx) do computador.",
+            ),
+            Acao::nova(
+                "simular",
+                Simbolo::Exemplo,
+                "Rodar um modelo do UTSim",
+                "Simule as replicações ou o experimento e analise os resultados.",
+            )
+            .bloqueada_se(simulando, "Já há uma simulação rodando."),
+        ];
+        let saida = {
+            let lista = self.lista.clone();
+            let mut abrir = None;
+            let s = self
+                .inicial
+                .ui_com(ui, &mut self.sessao, &MARCA, &extras, |ui| {
+                    if lista.is_empty() {
+                        return;
+                    }
+                    ui.add_space(24.0);
+                    ui.label(
+                        egui::RichText::new("PLANILHAS DESTA UNIDADE")
+                            .size(12.0)
+                            .strong()
+                            .color(ui.visuals().weak_text_color()),
+                    );
+                    ui.add_space(6.0);
+                    ui.horizontal_wrapped(|ui| {
+                        for (id, nome) in &lista {
+                            if ui.button(nome).on_hover_text("Abrir a planilha").clicked() {
+                                abrir = Some(id.clone());
+                            }
+                        }
+                    });
+                });
+            if let Some(id) = abrir {
+                self.abrir_planilha(&id);
+                self.tela = Tela::Planilha;
+            }
+            s
+        };
+        match saida {
+            Some(Saida::Aberta) => {
+                self.recarregar_lista();
+                self.tela = Tela::Planilha;
+            }
+            Some(Saida::Continuar) => self.tela = Tela::Planilha,
+            Some(Saida::Modelo(p)) => {
+                if self.abrir_modelo(&p) {
+                    self.tela = Tela::Modelo;
+                }
+            }
+            Some(Saida::Acao("nova_planilha")) => {
+                self.dialogo = Some(Dialogo::NovaPlanilha {
+                    nome: String::new(),
+                });
+            }
+            Some(Saida::Acao("importar")) => {
+                let inicio = self
+                    .sessao
+                    .unidade
+                    .as_ref()
+                    .map(|u| u.raiz().display().to_string())
+                    .unwrap_or_default();
+                if let Some(p) = arquivos::procurar(
+                    arquivos::Tipo::Abrir,
+                    "Escolha o arquivo de dados",
+                    &[arquivos::PLANILHA],
+                    &inicio,
+                ) {
+                    let xlsx = p.extension().is_some_and(|e| {
+                        e.eq_ignore_ascii_case("xlsx") || e.eq_ignore_ascii_case("xlsm")
+                    });
+                    if xlsx {
+                        // A janela de importar mostra as abas para escolher.
+                        self.dialogo = Some(Dialogo::Importar {
+                            caminho: p.display().to_string(),
+                            abas: Vec::new(),
+                            aba: 0,
+                        });
+                    } else if self.importar(&p, None) {
+                        self.tela = Tela::Planilha;
+                    }
+                }
+            }
+            Some(Saida::Acao("simular")) => {
+                if let Some(p) = arquivos::procurar(
+                    arquivos::Tipo::Abrir,
+                    "Escolha o modelo ou o experimento do UTSim",
+                    &[arquivos::RON],
+                    "",
+                ) {
+                    self.dialogo = Some(Dialogo::Simulacao {
+                        caminho: p.display().to_string(),
+                        replicacoes: String::new(),
+                    });
+                }
+            }
+            Some(Saida::Acao(_)) | None => {}
+        }
+    }
+}
+
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        utsim_ui_tema::maximizar_no_inicio(ui.ctx());
         self.draw(ui);
     }
 }

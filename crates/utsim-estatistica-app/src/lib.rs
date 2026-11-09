@@ -31,5 +31,8 @@ pub mod ui_resultado;
 pub use app::{App, Dialogo, Tela};
 
 pub const TITULO: &str = "UTSim Estatística";
+
+/// O ícone do app (o mesmo do lançador), na janela e na abertura.
+pub const ICONE: &[u8] = include_bytes!("../../../assets/icone/familia/estatistica_256.png");
 /// A cor do app (capa dos relatórios e launcher).
 pub const COR: &str = "#1FB5A3";

@@ -167,7 +167,14 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
         }
         Dialogo::Importar { caminho, abas, aba } => {
             ui.label("Caminho do arquivo (.csv, .txt ou .xlsx):");
-            let r = ui.add(egui::TextEdit::singleline(caminho).desired_width(400.0));
+            let r = utsim_ui_tema::arquivos::campo(
+                ui,
+                caminho,
+                utsim_ui_tema::arquivos::Tipo::Abrir,
+                "Escolha a planilha",
+                &[utsim_ui_tema::arquivos::PLANILHA],
+                400.0,
+            );
             let c = PathBuf::from(caminho.trim().trim_matches('"'));
             let xlsx = c
                 .extension()
@@ -460,7 +467,14 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             replicacoes,
         } => {
             ui.label("Arquivo .ron do UTSim: um modelo ou um experimento (cenários):");
-            ui.add(egui::TextEdit::singleline(caminho).desired_width(400.0));
+            utsim_ui_tema::arquivos::campo(
+                ui,
+                caminho,
+                utsim_ui_tema::arquivos::Tipo::Abrir,
+                "Escolha o modelo do UTSim",
+                &[utsim_ui_tema::arquivos::RON],
+                400.0,
+            );
             let c = PathBuf::from(caminho.trim().trim_matches('"'));
             let tipo = c
                 .is_file()
@@ -504,7 +518,14 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
         }
         Dialogo::AbrirModelo { caminho } => {
             ui.label("Modelo .ron do UTSim que recebe a proposta:");
-            ui.add(egui::TextEdit::singleline(caminho).desired_width(400.0));
+            utsim_ui_tema::arquivos::campo(
+                ui,
+                caminho,
+                utsim_ui_tema::arquivos::Tipo::Abrir,
+                "Escolha o modelo do UTSim",
+                &[utsim_ui_tema::arquivos::RON],
+                400.0,
+            );
             let c = PathBuf::from(caminho.trim().trim_matches('"'));
             ui.weak(
                 "O app toma a trava do modelo: enquanto estiver aberto aqui, outro app ou \

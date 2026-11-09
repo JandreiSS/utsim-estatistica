@@ -22,7 +22,7 @@ utsim-ferramentas.workspace = true
 utsim-posto.workspace = true
 utsim-posto-ui.workspace = true
 utsim-pasta.workspace = true
-utsim-ui-tema = { workspace = true, features = ["familia"] }
+utsim-ui-tema = { workspace = true, features = ["familia", "arquivos"] }
 serde.workspace = true
 serde_json.workspace = true
 # The simulation (replications and experiments as spreadsheets), the model editor (the
