@@ -55,6 +55,7 @@ fn main() -> ExitCode {
         options,
         Box::new(|cc| {
             utsim_ui_tema::install(&cc.egui_ctx);
+            utsim_ui_tema::usar_cor_do_app(&cc.egui_ctx, utsim_estatistica_app::app::MARCA.cor);
             let mut app = App::new(utsim_estatistica_app::app::arquivo_config());
             if let Some(c) = arquivo_a_abrir() {
                 app.abrir_externo(&c);
