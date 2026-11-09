@@ -3,11 +3,13 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, TryRecvError};
 
 use eframe::egui;
 use utsim_posto_ui::{Sessao, TelaInicial};
 
-use crate::analise::{self, Grupo, Pedido, Resultado, Tipo};
+use crate::analise::{self, Grupo, Pedido, Proposta, Resultado, Tipo};
+use crate::modelo::ModeloAberto;
 use crate::planilha::{Operador, Planilha};
 use crate::projeto::{self, Registro};
 use crate::qualidade::Ferramenta;
@@ -19,6 +21,8 @@ pub enum Tela {
     Planilha,
     Resultado,
     Historico,
+    /// O modelo aberto para receber o que a análise decidiu.
+    Modelo,
 }
 
 /// A janela de diálogo aberta.
@@ -73,6 +77,19 @@ pub enum Dialogo {
     Consolidado {
         titulo: String,
     },
+    /// Rodar um modelo (replicações) ou um experimento do UTSim e abrir como planilha.
+    Simulacao {
+        caminho: String,
+        replicacoes: String,
+    },
+    /// Abrir um modelo para gravar a proposta (com a trava).
+    AbrirModelo {
+        caminho: String,
+    },
+    /// Escolher o campo de distribuição que recebe a `Dist` ajustada.
+    AplicarDist {
+        campo: usize,
+    },
 }
 
 /// O resultado mostrado.
@@ -104,6 +121,10 @@ pub struct App {
     pub coluna_sel: Option<usize>,
     /// Abre outros programas da família (o UTSim Qualidade). Os testes desligam.
     pub abrir_apps: bool,
+    /// O modelo do UTSim aberto (com a trava, ou só de leitura).
+    pub modelo: Option<ModeloAberto>,
+    /// Uma simulação rodando em segundo plano: o arquivo e o canal do resultado.
+    pub simulando: Option<(PathBuf, Receiver<Result<Planilha, String>>)>,
     versao_lida: u64,
 }
 
@@ -127,6 +148,8 @@ impl App {
             gravados: Vec::new(),
             coluna_sel: None,
             abrir_apps: true,
+            modelo: None,
+            simulando: None,
             versao_lida: u64::MAX,
         }
     }
@@ -243,6 +266,180 @@ impl App {
                 self.sessao.falhar(e);
                 false
             }
+        }
+    }
+
+    // --- simulação ----------------------------------------------------------------------
+
+    /// Mostra a planilha simulada e grava na unidade.
+    fn receber_planilha(&mut self, caminho: &Path, r: Result<Planilha, String>) -> bool {
+        match r {
+            Ok(mut p) => {
+                let (l, c) = (p.linhas(), p.colunas.len());
+                p.adicionar_linhas(5);
+                self.planilha = p;
+                self.alterada = true;
+                self.coluna_sel = None;
+                self.tela = Tela::Planilha;
+                let ok = self.gravar_planilha();
+                if ok {
+                    self.sessao.avisar(format!(
+                        "Simulação de {} aberta: {l} linhas e {c} colunas.",
+                        caminho.display()
+                    ));
+                }
+                ok
+            }
+            Err(e) => {
+                self.sessao.falhar(e);
+                false
+            }
+        }
+    }
+
+    /// Roda o modelo (replicações) ou o experimento e abre a planilha (espera terminar).
+    pub fn abrir_simulacao(&mut self, caminho: &Path, reps: Option<u32>) -> bool {
+        if self.sessao.unidade.is_none() {
+            self.sessao.falhar("Abra uma unidade antes de simular.");
+            return false;
+        }
+        let r = crate::simulacao::abrir(caminho, reps);
+        self.receber_planilha(caminho, r)
+    }
+
+    /// Como [`App::abrir_simulacao`], num fio à parte (a janela segue respondendo).
+    pub fn simular_em_fundo(&mut self, caminho: PathBuf, reps: Option<u32>) {
+        if self.simulando.is_some() {
+            self.sessao.falhar("Já há uma simulação rodando.");
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let c = caminho.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::simulacao::abrir(&c, reps));
+        });
+        self.sessao
+            .avisar(format!("Simulando {}…", caminho.display()));
+        self.simulando = Some((caminho, rx));
+    }
+
+    fn receber_simulacao(&mut self, ctx: &egui::Context) {
+        let Some((caminho, rx)) = self.simulando.take() else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(r) => {
+                self.receber_planilha(&caminho, r);
+            }
+            Err(TryRecvError::Empty) => {
+                self.simulando = Some((caminho, rx));
+                ctx.request_repaint_after(std::time::Duration::from_millis(200));
+            }
+            Err(TryRecvError::Disconnected) => {
+                self.sessao.falhar("A simulação parou sem resultado.");
+            }
+        }
+    }
+
+    // --- modelo --------------------------------------------------------------------------
+
+    /// O modelo de onde vieram os dados da planilha aberta, quando ela é simulada.
+    pub fn modelo_sugerido(&self) -> Option<PathBuf> {
+        crate::simulacao::modelo_de(&self.planilha)
+    }
+
+    /// Abre o modelo e toma a trava (ou fica só de leitura).
+    pub fn abrir_modelo(&mut self, caminho: &Path) -> bool {
+        self.modelo = None; // solta a trava do anterior
+        match ModeloAberto::abrir(caminho, &self.autor()) {
+            Ok(m) => {
+                match m.aviso_trava() {
+                    Some(a) => self.sessao.falhar(a),
+                    None => self.sessao.avisar(format!(
+                        "Modelo '{}' aberto para edição (trava tomada).",
+                        m.nome()
+                    )),
+                }
+                self.modelo = Some(m);
+                true
+            }
+            Err(e) => {
+                self.sessao.falhar(e);
+                false
+            }
+        }
+    }
+
+    /// Aplica a proposta do resultado mostrado ao modelo aberto (um passo de desfazer).
+    /// `campo` é o campo de distribuição, para a `Dist` ajustada.
+    pub fn aplicar_proposta(&mut self, campo: Option<&str>) -> bool {
+        let Some(prop) = self
+            .atual
+            .as_ref()
+            .and_then(|a| a.resultado.proposta.clone())
+        else {
+            self.sessao
+                .falhar("Este resultado não propõe mudança no modelo.");
+            return false;
+        };
+        let Some(m) = self.modelo.as_mut() else {
+            self.sessao.falhar("Abra o modelo antes de aplicar.");
+            return false;
+        };
+        let r = match (&prop, campo) {
+            (Proposta::Dist { ron, .. }, Some(c)) => m.aplicar_dist(c, ron),
+            (Proposta::Dist { .. }, None) => {
+                Err("escolha o campo que recebe a distribuição".to_string())
+            }
+            (Proposta::Replicacoes(n), _) => m.aplicar_replicacoes(*n),
+        };
+        match r {
+            Ok(()) => {
+                self.sessao.avisar(
+                    "Aplicado ao modelo, ainda não gravado: confira e grave na tela Modelo.",
+                );
+                self.tela = Tela::Modelo;
+                true
+            }
+            Err(e) => {
+                self.sessao.falhar(e);
+                false
+            }
+        }
+    }
+
+    pub fn desfazer_modelo(&mut self) -> bool {
+        let ok = self.modelo.as_mut().is_some_and(ModeloAberto::desfazer);
+        if ok {
+            self.sessao.avisar("Último passo desfeito.");
+        }
+        ok
+    }
+
+    pub fn gravar_modelo(&mut self) -> bool {
+        let Some(m) = self.modelo.as_mut() else {
+            return false;
+        };
+        match m.gravar() {
+            Ok(()) => {
+                let msg = format!("Modelo gravado em {}.", m.arquivo().display());
+                self.sessao.avisar(msg);
+                true
+            }
+            Err(e) => {
+                self.sessao.falhar(e);
+                false
+            }
+        }
+    }
+
+    /// Fecha o modelo e solta a trava.
+    pub fn fechar_modelo(&mut self) {
+        if self.modelo.take().is_some() {
+            self.sessao.avisar("Modelo fechado; a trava foi solta.");
+        }
+        if self.tela == Tela::Modelo {
+            self.tela = Tela::Resultado;
         }
     }
 
@@ -569,6 +766,41 @@ impl App {
                         });
                     }
                 });
+                ui.menu_button("Simulação", |ui| {
+                    if ui
+                        .add_enabled(
+                            self.simulando.is_none(),
+                            egui::Button::new("Abrir replicações ou experimento do UTSim…"),
+                        )
+                        .clicked()
+                    {
+                        self.dialogo = Some(Dialogo::Simulacao {
+                            caminho: String::new(),
+                            replicacoes: String::new(),
+                        });
+                    }
+                    ui.separator();
+                    for t in itens_do_menu(Grupo::Simulacao) {
+                        if ui.button(t.titulo()).clicked() {
+                            self.dialogo = Some(Dialogo::Analise(Pedido::novo(t, &self.planilha)));
+                        }
+                    }
+                    ui.separator();
+                    if ui.button("Abrir modelo para gravar…").clicked() {
+                        self.dialogo = Some(Dialogo::AbrirModelo {
+                            caminho: self
+                                .modelo_sugerido()
+                                .map(|c| c.display().to_string())
+                                .unwrap_or_default(),
+                        });
+                    }
+                    if ui
+                        .add_enabled(self.modelo.is_some(), egui::Button::new("Modelo aberto"))
+                        .clicked()
+                    {
+                        self.tela = Tela::Modelo;
+                    }
+                });
                 ui.menu_button("Gráficos", |ui| {
                     for t in Tipo::TODOS
                         .into_iter()
@@ -640,6 +872,19 @@ impl App {
                         self.tela = t;
                     }
                 }
+                if let Some(m) = &self.modelo {
+                    let nome = if m.pendente() {
+                        format!("Modelo: {} •", m.nome())
+                    } else {
+                        format!("Modelo: {}", m.nome())
+                    };
+                    if ui
+                        .selectable_label(self.tela == Tela::Modelo, nome)
+                        .clicked()
+                    {
+                        self.tela = Tela::Modelo;
+                    }
+                }
             });
         });
     }
@@ -647,6 +892,11 @@ impl App {
     pub fn draw(&mut self, ui: &mut egui::Ui) {
         self.sessao.atualizar_se_preciso(ui.ctx());
         self.sincronizar();
+        self.receber_simulacao(ui.ctx());
+        let agora = ui.ctx().input(|i| i.time);
+        if let Some(m) = self.modelo.as_mut() {
+            m.renovar_se_preciso(agora);
+        }
         egui::Panel::top("menus").show(ui, |ui| {
             self.menus(ui);
             self.navegacao(ui);
@@ -668,6 +918,7 @@ impl App {
             Tela::Planilha => crate::ui_planilha::planilha(self, ui),
             Tela::Resultado => crate::ui_resultado::resultado(self, ui),
             Tela::Historico => crate::ui_resultado::historico(self, ui),
+            Tela::Modelo => crate::ui_modelo::modelo(self, ui),
         });
         crate::ui_dialogos::dialogos(self, &ctx);
     }

@@ -194,3 +194,16 @@ Aceitas em 2026-11-09.
 - Telas egui: unidade, planilha, análises (histórico), resultado com gráficos `egui_plot`.
 - Menu Qualidade: carta, capacidade e MSA abrem o UTSim Qualidade quando instalado; enquanto `utsim-troca` não existe, a tela explica que os dados ainda não vão junto.
 - `docs/manual/src/estatistica-app.md`, `scripts/publicar-estatistica.sh`, ícone provisório `assets/icone/familia/estatistica_*`.
+
+---
+
+## 8. O que a E2 entrega (registro)
+
+Versão es-0.2.0. Feito:
+
+- `simulacao`: um modelo do UTSim vira planilha com uma linha por replicação (`utsim_model::Model::run_replications` e `analysis::per_replication`); um arquivo de experimento vira planilha longa (cenário, fatores, replicação, indicadores) pelo `Experiment::run`. Origem "Simulado" com caminho, replicações, semente e SHA-256 do modelo. Roda num fio à parte.
+- TOST em `utsim_stats::equivalence` (uma amostra, Welch, combinada, pareada), sobre os testes t de `hypothesis`.
+- Menu Simulação: comparar cenários pareado por replicação (diferença para o primeiro com IC, Bonferroni de `compare::bonferroni_paired`), precisão e replicações necessárias (`precision`), ajuste de distribuição (`utsim_fit::auto::auto_fit`).
+- Proposta gravada no modelo (`modelo`): `Command::SetFieldSource { FieldSource::Dist }` e `Command::Set` em `run.replications` por `utsim_edit::Document`, sob `utsim_pasta::trava` (app `estatistica`), um passo de desfazer por aplicação, gravação do arquivo inteiro e trava solta ao fechar.
+
+Fica para depois, da linha E2 da seção 5: `utsim-troca` e os pedidos (`ajustar_distribuicao` chega pela tela, ainda não por pedido de outro app), exportar xlsx, pedidos ao Qualidade com dados e Pareto, medições simuladas por `utsim_qualidade_core::simulado`.

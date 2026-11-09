@@ -43,6 +43,14 @@ fn cada_item_do_menu_roda_sobre_dados_importados() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = unidade(dir.path());
     importar_csv(&mut app, dir.path());
+    // A replicação de cada máquina, para comparar cenários (máquinas) pareados.
+    app.planilha
+        .acrescentar(utsim_estatistica_app::planilha::Coluna::nova(
+            "replicacao",
+            TipoColuna::Numero,
+            (0..12).map(|i| (i % 4 + 1).to_string()).collect(),
+        ));
+    assert!(app.gravar_planilha());
     let p = app.planilha.clone();
     assert_eq!(p.colunas[0].tipo, TipoColuna::Texto);
     assert_eq!(p.colunas[2].tipo, TipoColuna::Numero);
@@ -56,6 +64,7 @@ fn cada_item_do_menu_roda_sobre_dados_importados() {
         Grupo::Tabelas,
         Grupo::Regressao,
         Grupo::Poder,
+        Grupo::Simulacao,
         Grupo::Graficos,
     ] {
         for t in itens_do_menu(g) {
@@ -68,6 +77,10 @@ fn cada_item_do_menu_roda_sobre_dados_importados() {
                 Tipo::Friedman => ped.valores = vec![col("tempo"), col("turno"), col("maquina")],
                 Tipo::QuiQuadrado => ped.valores = vec![col("maquina"), col("turno")],
                 Tipo::TPareado | Tipo::Wilcoxon => ped.valores = vec![col("antes"), col("depois")],
+                Tipo::Cenarios => {
+                    assert_eq!(ped.valores[2], col("replicacao"));
+                    ped.valores = vec![col("tempo"), col("maquina"), col("replicacao")];
+                }
                 Tipo::Regressao => {
                     ped.valores = vec![col("tempo"), lista(&["temperatura", "antes"])]
                 }

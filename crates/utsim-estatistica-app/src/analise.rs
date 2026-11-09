@@ -16,6 +16,9 @@ use utsim_stats::{anova2, hypothesis, power, regression};
 
 use crate::planilha::{Planilha, Tipo as TipoColuna, fmt};
 
+/// Rótulo do campo da coluna das replicações (comparar cenários).
+pub const REPLICACAO: &str = "Replicação";
+
 /// Nível de confiança dos intervalos e testes.
 pub const NIVEL: f64 = analises::LEVEL;
 
@@ -28,6 +31,7 @@ pub enum Grupo {
     Tabelas,
     Regressao,
     Poder,
+    Simulacao,
     Graficos,
 }
 
@@ -40,6 +44,7 @@ impl Grupo {
             Grupo::Tabelas => "Tabelas",
             Grupo::Regressao => "Regressão e correlação",
             Grupo::Poder => "Poder e tamanho de amostra",
+            Grupo::Simulacao => "Simulação",
             Grupo::Graficos => "Gráficos",
         }
     }
@@ -72,6 +77,10 @@ pub enum Tipo {
     Boxplot,
     ProbNormal,
     Dispersao,
+    Equivalencia,
+    Cenarios,
+    Precisao,
+    AjusteDistribuicao,
 }
 
 /// O que um campo do formulário pede.
@@ -135,7 +144,7 @@ const fn opcao(rotulo: &'static str, opcoes: &'static [&'static str]) -> Campo {
 }
 
 impl Tipo {
-    pub const TODOS: [Tipo; 23] = [
+    pub const TODOS: [Tipo; 27] = [
         Tipo::Descritiva,
         Tipo::Normalidade,
         Tipo::TUma,
@@ -144,6 +153,7 @@ impl Tipo {
         Tipo::Proporcao,
         Tipo::DuasProporcoes,
         Tipo::Variancias,
+        Tipo::Equivalencia,
         Tipo::Anova,
         Tipo::AnovaDois,
         Tipo::MannWhitney,
@@ -159,6 +169,9 @@ impl Tipo {
         Tipo::Boxplot,
         Tipo::ProbNormal,
         Tipo::Dispersao,
+        Tipo::Cenarios,
+        Tipo::Precisao,
+        Tipo::AjusteDistribuicao,
     ];
 
     pub fn titulo(self) -> &'static str {
@@ -186,6 +199,10 @@ impl Tipo {
             Tipo::Boxplot => "Boxplot",
             Tipo::ProbNormal => "Gráfico de probabilidade normal",
             Tipo::Dispersao => "Gráfico de dispersão",
+            Tipo::Equivalencia => "Equivalência (TOST)",
+            Tipo::Cenarios => "Comparar cenários",
+            Tipo::Precisao => "Precisão e replicações necessárias",
+            Tipo::AjusteDistribuicao => "Ajuste de distribuição",
         }
     }
 
@@ -198,7 +215,8 @@ impl Tipo {
             | Tipo::TPareado
             | Tipo::Proporcao
             | Tipo::DuasProporcoes
-            | Tipo::Variancias => Grupo::Basica,
+            | Tipo::Variancias
+            | Tipo::Equivalencia => Grupo::Basica,
             Tipo::Anova | Tipo::AnovaDois => Grupo::Anova,
             Tipo::MannWhitney
             | Tipo::Wilcoxon
@@ -208,6 +226,7 @@ impl Tipo {
             Tipo::QuiQuadrado => Grupo::Tabelas,
             Tipo::Regressao | Tipo::Correlacao => Grupo::Regressao,
             Tipo::Poder => Grupo::Poder,
+            Tipo::Cenarios | Tipo::Precisao | Tipo::AjusteDistribuicao => Grupo::Simulacao,
             Tipo::Histograma | Tipo::Boxplot | Tipo::ProbNormal | Tipo::Dispersao => {
                 Grupo::Graficos
             }
@@ -260,6 +279,39 @@ impl Tipo {
             ],
             Tipo::Boxplot => vec![colunas("Variáveis", 1)],
             Tipo::Dispersao => vec![coluna("X"), coluna("Y")],
+            Tipo::Equivalencia => vec![
+                coluna("Amostra 1"),
+                coluna("Amostra 2"),
+                opcao(
+                    "Comparação",
+                    &[
+                        "duas amostras (Welch)",
+                        "pareada (amostra 1 − amostra 2)",
+                        "só a amostra 1 contra μ₀",
+                    ],
+                ),
+                numero("Limite inferior da diferença", -1.0),
+                numero("Limite superior da diferença", 1.0),
+                numero("μ₀ (só para uma amostra)", 0.0),
+                numero("Significância (α)", 0.05),
+            ],
+            Tipo::Cenarios => vec![coluna("Resposta"), grupo("Cenário"), coluna(REPLICACAO)],
+            Tipo::Precisao => vec![
+                colunas("Indicadores (uma linha por replicação)", 1),
+                opcao(
+                    "Meia-largura desejada",
+                    &["relativa à média (%)", "absoluta"],
+                ),
+                numero("Valor da meia-largura", 5.0),
+                numero("Confiança", NIVEL),
+            ],
+            Tipo::AjusteDistribuicao => vec![
+                coluna("Dados"),
+                opcao(
+                    "Critério",
+                    &["AIC", "BIC", "Kolmogorov-Smirnov", "Anderson-Darling"],
+                ),
+            ],
         }
     }
 }
@@ -285,10 +337,15 @@ impl Pedido {
     /// Um pedido com valores iniciais: as colunas de números na ordem, a primeira coluna de
     /// texto para os grupos, os números padrão.
     pub fn novo(tipo: Tipo, p: &Planilha) -> Pedido {
+        let replicacao = p
+            .indice(crate::simulacao::COL_REPLICACAO)
+            .filter(|&i| p.colunas[i].tipo == TipoColuna::Numero)
+            .map(|i| p.colunas[i].nome.clone());
+        // A coluna das replicações de uma planilha simulada só vai no campo dela.
         let numericas: Vec<String> = p
             .colunas
             .iter()
-            .filter(|c| c.tipo == TipoColuna::Numero)
+            .filter(|c| c.tipo == TipoColuna::Numero && Some(&c.nome) != replicacao.as_ref())
             .map(|c| c.nome.clone())
             .collect();
         let textos: Vec<String> = p
@@ -302,6 +359,9 @@ impl Pedido {
             .campos()
             .iter()
             .map(|c| match c.tipo {
+                TipoCampo::Coluna { numerica: true } if c.rotulo == REPLICACAO => {
+                    Valor::Coluna(replicacao.clone().or_else(|| numericas.last().cloned()))
+                }
                 TipoCampo::Coluna { numerica: true } => {
                     let v = numericas.get(kn).cloned();
                     kn += 1;
@@ -329,28 +389,28 @@ impl Pedido {
         Pedido { tipo, valores }
     }
 
-    fn coluna(&self, k: usize) -> Option<&str> {
+    pub(crate) fn coluna(&self, k: usize) -> Option<&str> {
         match self.valores.get(k) {
             Some(Valor::Coluna(Some(c))) => Some(c),
             _ => None,
         }
     }
 
-    fn lista(&self, k: usize) -> &[String] {
+    pub(crate) fn lista(&self, k: usize) -> &[String] {
         match self.valores.get(k) {
             Some(Valor::Colunas(v)) => v,
             _ => &[],
         }
     }
 
-    fn numero(&self, k: usize) -> f64 {
+    pub(crate) fn numero(&self, k: usize) -> f64 {
         match self.valores.get(k) {
             Some(Valor::Numero(v)) => *v,
             _ => f64::NAN,
         }
     }
 
-    fn opcao(&self, k: usize) -> usize {
+    pub(crate) fn opcao(&self, k: usize) -> usize {
         match self.valores.get(k) {
             Some(Valor::Opcao(v)) => *v,
             _ => 0,
@@ -460,6 +520,9 @@ pub enum Grafico {
         valores: Vec<f64>,
         bordas: Vec<f64>,
         contagens: Vec<usize>,
+        /// Contagens esperadas por classe sob uma distribuição ajustada (vazio: nenhuma).
+        #[serde(default)]
+        esperadas: Vec<f64>,
     },
     Caixas {
         titulo: String,
@@ -509,6 +572,20 @@ pub struct Resultado {
     pub avisos: Vec<String>,
     pub tabelas: Vec<Tabela>,
     pub graficos: Vec<Grafico>,
+    /// O que a análise propõe gravar no modelo (ajuste de distribuição, precisão).
+    #[serde(default)]
+    pub proposta: Option<Proposta>,
+}
+
+/// Uma mudança no modelo proposta por uma análise; só vai ao modelo quando o usuário
+/// aplica (com a trava).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Proposta {
+    /// A distribuição escolhida, em uma linha de RON, para um campo de distribuição.
+    Dist { familia: String, ron: String },
+    /// O total de replicações que atinge a precisão pedida (`run.replications`).
+    Replicacoes(u32),
 }
 
 impl Resultado {
@@ -565,7 +642,7 @@ pub fn agrupar(p: &Planilha, valor: usize, grupo: usize) -> (Vec<String>, Vec<Ve
 }
 
 /// Pares de números de duas colunas (linhas em que as duas têm número).
-fn pares(p: &Planilha, a: usize, b: usize) -> (Vec<f64>, Vec<f64>) {
+pub(crate) fn pares(p: &Planilha, a: usize, b: usize) -> (Vec<f64>, Vec<f64>) {
     p.numeros(a)
         .into_iter()
         .zip(p.numeros(b))
@@ -589,13 +666,14 @@ pub fn caixa(rotulo: &str, xs: &[f64]) -> Option<Caixa> {
     })
 }
 
-fn histograma(titulo: &str, xs: &[f64]) -> Option<Grafico> {
+pub(crate) fn histograma(titulo: &str, xs: &[f64]) -> Option<Grafico> {
     let h = descriptive::histogram(xs, BinRule::Sturges)?;
     Some(Grafico::Histograma {
         titulo: titulo.to_string(),
         valores: xs.to_vec(),
         bordas: h.edges,
         contagens: h.counts,
+        esperadas: Vec::new(),
     })
 }
 
@@ -642,7 +720,7 @@ fn dispersao(titulo: &str, nx: &str, ny: &str, x: &[f64], y: &[f64]) -> Grafico 
     }
 }
 
-fn caixas(titulo: &str, grupos: &[(String, Vec<f64>)]) -> Option<Grafico> {
+pub(crate) fn caixas(titulo: &str, grupos: &[(String, Vec<f64>)]) -> Option<Grafico> {
     let v: Vec<Caixa> = grupos.iter().filter_map(|(r, x)| caixa(r, x)).collect();
     (!v.is_empty()).then(|| Grafico::Caixas {
         titulo: titulo.to_string(),
@@ -650,7 +728,7 @@ fn caixas(titulo: &str, grupos: &[(String, Vec<f64>)]) -> Option<Grafico> {
     })
 }
 
-fn p_texto(p: f64) -> String {
+pub(crate) fn p_texto(p: f64) -> String {
     if p < 0.0001 {
         "< 0,0001".into()
     } else {
@@ -992,6 +1070,10 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
             g.push(gr);
             r
         }
+        Tipo::Equivalencia => crate::analise_simulacao::equivalencia(pedido, p)?,
+        Tipo::Cenarios => crate::analise_simulacao::cenarios(pedido, p)?,
+        Tipo::Precisao => crate::analise_simulacao::precisao(pedido, p)?,
+        Tipo::AjusteDistribuicao => crate::analise_simulacao::ajuste(pedido, p)?,
         Tipo::Dispersao => {
             let (a, b) = (col(0)?, col(1)?);
             let (x, y) = pares(p, a, b);
@@ -1034,7 +1116,7 @@ fn resumo_curto(xs: &[f64]) -> Result<Resultado, String> {
     })
 }
 
-fn tabela_caixas(caixas: &[Caixa]) -> Tabela {
+pub(crate) fn tabela_caixas(caixas: &[Caixa]) -> Tabela {
     Tabela {
         titulo: "Medidas das caixas".into(),
         cabecalho: [

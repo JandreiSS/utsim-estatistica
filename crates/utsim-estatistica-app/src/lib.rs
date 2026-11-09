@@ -1,21 +1,30 @@
-//! UTSim Estatística (`docs/plano_estatistica.md`, etapa E1): planilha com colunas tipadas,
+//! UTSim Estatística (`docs/plano_estatistica.md`, etapas E1 e E2): planilha com colunas tipadas,
 //! importação de CSV e xlsx, análises estatísticas sobre as contas que já existem na
 //! família (`utsim-stats`, `utsim-quality`, receitas de `utsim-lss-core`), gráficos,
 //! histórico de análises na pasta de unidade e relatórios em HTML e PDF. Janela nativa
 //! (eframe/egui). Capacidade, cartas e MSA abrem no UTSim Qualidade.
 //!
+//! E2: replicações e experimentos do UTSim como planilha de origem "Simulado"
+//! (`simulacao`), comparar cenários, TOST, precisão e ajuste de distribuição
+//! (`analise_simulacao`), e a proposta gravada no modelo com a trava e o desfazer
+//! (`modelo`).
+//!
 //! Os módulos sem janela (`planilha`, `calculadora`, `importar`, `analise`, `relatorio`,
-//! `projeto`, `qualidade`) são testados sem renderizador.
+//! `projeto`, `qualidade`, `simulacao`, `modelo`) são testados sem renderizador.
 
 pub mod analise;
+pub mod analise_simulacao;
 pub mod app;
 pub mod calculadora;
 pub mod importar;
+pub mod modelo;
 pub mod planilha;
 pub mod projeto;
 pub mod qualidade;
 pub mod relatorio;
+pub mod simulacao;
 pub mod ui_dialogos;
+pub mod ui_modelo;
 pub mod ui_planilha;
 pub mod ui_resultado;
 

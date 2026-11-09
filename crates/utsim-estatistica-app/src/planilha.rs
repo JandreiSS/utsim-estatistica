@@ -44,9 +44,16 @@ pub enum Origem {
     /// Importada de um arquivo, com o SHA-256 dos bytes.
     #[serde(rename = "importado")]
     Importado { arquivo: String, hash: String },
-    /// Saída de uma simulação (modelo, cenário e sementes).
+    /// Saída de uma simulação: o caminho do modelo, o que foi rodado (replicações,
+    /// experimento, semente) e o SHA-256 do arquivo do modelo (vazio nas planilhas
+    /// gravadas antes da E2).
     #[serde(rename = "simulado")]
-    Simulado { modelo: String, detalhe: String },
+    Simulado {
+        modelo: String,
+        detalhe: String,
+        #[serde(default)]
+        hash: String,
+    },
     /// Medição da fábrica.
     #[serde(rename = "real")]
     Real { detalhe: String },
@@ -59,7 +66,19 @@ impl Origem {
             Origem::Importado { arquivo, hash } => {
                 format!("Importado de {arquivo} (SHA-256 {})", curto(hash))
             }
-            Origem::Simulado { modelo, detalhe } => format!("Simulado: {modelo} {detalhe}"),
+            Origem::Simulado {
+                modelo,
+                detalhe,
+                hash,
+            } if !hash.is_empty() => {
+                format!(
+                    "Simulado: {modelo}, {detalhe} (SHA-256 do modelo {})",
+                    curto(hash)
+                )
+            }
+            Origem::Simulado {
+                modelo, detalhe, ..
+            } => format!("Simulado: {modelo}, {detalhe}"),
             Origem::Real { detalhe } => format!("Real: {detalhe}"),
         }
     }

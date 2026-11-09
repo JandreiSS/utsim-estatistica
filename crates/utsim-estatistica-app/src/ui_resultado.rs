@@ -6,7 +6,7 @@ use egui_plot::{
     Bar, BarChart, BoxElem, BoxPlot, BoxSpread, HLine, Legend, Line, Plot, PlotPoints, Points,
 };
 
-use crate::analise::{Grafico, Tabela};
+use crate::analise::{Grafico, Proposta, Tabela};
 use crate::app::{App, Dialogo};
 use crate::planilha::fmt;
 
@@ -42,7 +42,10 @@ pub fn grafico(ui: &mut egui::Ui, id: &str, g: &Grafico) {
         .allow_scroll(false);
     match g {
         Grafico::Histograma {
-            bordas, contagens, ..
+            bordas,
+            contagens,
+            esperadas,
+            ..
         } => {
             let barras: Vec<Bar> = contagens
                 .iter()
@@ -52,7 +55,18 @@ pub fn grafico(ui: &mut egui::Ui, id: &str, g: &Grafico) {
                     Bar::new(0.5 * (a + b), n as f64).width((b - a) * 0.95)
                 })
                 .collect();
-            plot.show(ui, |p| p.bar_chart(BarChart::new("frequência", barras)));
+            let curva: Vec<[f64; 2]> = esperadas
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| i + 1 < bordas.len())
+                .map(|(i, e)| [0.5 * (bordas[i] + bordas[i + 1]), *e])
+                .collect();
+            plot.show(ui, |p| {
+                p.bar_chart(BarChart::new("frequência", barras));
+                if !curva.is_empty() {
+                    p.line(Line::new("esperada (ajuste)", PlotPoints::new(curva)));
+                }
+            });
         }
         Grafico::Caixas { caixas, .. } => {
             let elems: Vec<BoxElem> = caixas
@@ -219,6 +233,9 @@ pub fn resultado(app: &mut App, ui: &mut egui::Ui) {
                 });
                 ui.add_space(6.0);
             }
+            if let Some(p) = &r.proposta {
+                proposta(app, ui, p);
+            }
             if !r.valores.is_empty() {
                 egui::Grid::new("valores")
                     .striped(true)
@@ -242,6 +259,57 @@ pub fn resultado(app: &mut App, ui: &mut egui::Ui) {
                 ui.weak(format!("Observação: {n}"));
             }
         });
+}
+
+/// A proposta de mudança no modelo (ajuste de distribuição, precisão) e o botão de aplicar.
+fn proposta(app: &mut App, ui: &mut egui::Ui, p: &Proposta) {
+    egui::Frame::group(ui.style()).show(ui, |ui| {
+        ui.strong("Gravar no modelo do UTSim");
+        let texto = match p {
+            Proposta::Dist { familia, ron } => {
+                format!("Distribuição escolhida ({familia}): {ron}")
+            }
+            Proposta::Replicacoes(n) => format!("run.replications = {n}"),
+        };
+        ui.monospace(texto);
+        match app.modelo.as_ref() {
+            None => {
+                ui.weak(
+                    "Abra o modelo para aplicar. A mudança vira um passo de desfazer e só vai \
+                     ao arquivo quando você grava.",
+                );
+                if ui.button("Abrir modelo…").clicked() {
+                    app.dialogo = Some(Dialogo::AbrirModelo {
+                        caminho: app
+                            .modelo_sugerido()
+                            .map(|c| c.display().to_string())
+                            .unwrap_or_default(),
+                    });
+                }
+            }
+            Some(m) => {
+                ui.weak(format!("Modelo aberto: {}", m.arquivo().display()));
+                if let Some(a) = m.aviso_trava() {
+                    ui.colored_label(egui::Color32::from_rgb(230, 160, 40), a);
+                }
+                let pode = m.pode_editar();
+                let clicou = ui
+                    .add_enabled(pode, egui::Button::new("Aplicar ao modelo…"))
+                    .clicked();
+                if clicou {
+                    match p {
+                        Proposta::Dist { .. } => {
+                            app.dialogo = Some(Dialogo::AplicarDist { campo: 0 });
+                        }
+                        Proposta::Replicacoes(_) => {
+                            app.aplicar_proposta(None);
+                        }
+                    }
+                }
+            }
+        }
+    });
+    ui.add_space(6.0);
 }
 
 pub fn historico(app: &mut App, ui: &mut egui::Ui) {

@@ -121,6 +121,9 @@ pub fn dialogos(app: &mut App, ctx: &egui::Context) {
         Dialogo::Calculadora { .. } => "Calculadora".into(),
         Dialogo::Qualidade { ferramenta, .. } => format!("{} (UTSim Qualidade)", ferramenta.nome()),
         Dialogo::Consolidado { .. } => "Relatório consolidado".into(),
+        Dialogo::Simulacao { .. } => "Abrir replicações ou experimento do UTSim".into(),
+        Dialogo::AbrirModelo { .. } => "Abrir modelo para gravar".into(),
+        Dialogo::AplicarDist { .. } => "Gravar a distribuição no modelo".into(),
     };
     egui::Window::new(titulo)
         .collapsible(false)
@@ -449,6 +452,119 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                 .clicked()
             {
                 return app.relatorio_consolidado(titulo).is_some();
+            }
+            false
+        }
+        Dialogo::Simulacao {
+            caminho,
+            replicacoes,
+        } => {
+            ui.label("Arquivo .ron do UTSim: um modelo ou um experimento (cenários):");
+            ui.add(egui::TextEdit::singleline(caminho).desired_width(400.0));
+            let c = PathBuf::from(caminho.trim().trim_matches('"'));
+            let tipo = c
+                .is_file()
+                .then(|| crate::simulacao::tipo_arquivo(&c).ok())
+                .flatten();
+            match tipo {
+                Some(crate::simulacao::TipoArquivo::Modelo) => {
+                    ui.horizontal(|ui| {
+                        ui.label("Replicações (vazio: as do modelo):");
+                        ui.add(egui::TextEdit::singleline(replicacoes).desired_width(60.0));
+                    });
+                    ui.weak("Uma linha por replicação, uma coluna por indicador do relatório.");
+                }
+                Some(crate::simulacao::TipoArquivo::Experimento) => {
+                    ui.weak(
+                        "Uma linha por cenário e replicação, com as colunas dos fatores. Os \
+                         cenários usam as mesmas sementes: a comparação pode ser pareada.",
+                    );
+                }
+                None if c.is_file() => {
+                    ui.colored_label(
+                        egui::Color32::from_rgb(230, 160, 40),
+                        "O arquivo não é um modelo nem um experimento do UTSim.",
+                    );
+                }
+                None => {}
+            }
+            ui.weak(
+                "A planilha fica com a origem \"Simulado\", o caminho e o SHA-256 do modelo. \
+                 Modelos grandes podem levar alguns minutos.",
+            );
+            let reps = replicacoes.trim().parse::<u32>().ok().filter(|r| *r > 0);
+            if ui
+                .add_enabled(tipo.is_some(), egui::Button::new("Simular e abrir"))
+                .clicked()
+            {
+                app.simular_em_fundo(c, reps);
+                return true;
+            }
+            false
+        }
+        Dialogo::AbrirModelo { caminho } => {
+            ui.label("Modelo .ron do UTSim que recebe a proposta:");
+            ui.add(egui::TextEdit::singleline(caminho).desired_width(400.0));
+            let c = PathBuf::from(caminho.trim().trim_matches('"'));
+            ui.weak(
+                "O app toma a trava do modelo: enquanto estiver aberto aqui, outro app ou \
+                 pessoa só lê. Se alguém já edita, ele abre só para leitura e diz quem.",
+            );
+            if ui
+                .add_enabled(c.is_file(), egui::Button::new("Abrir"))
+                .clicked()
+                && app.abrir_modelo(&c)
+            {
+                app.tela = crate::app::Tela::Modelo;
+                return true;
+            }
+            false
+        }
+        Dialogo::AplicarDist { campo } => {
+            let Some(m) = app.modelo.as_ref() else {
+                ui.label("Nenhum modelo aberto.");
+                return false;
+            };
+            let campos = m.campos();
+            let ron = app
+                .atual
+                .as_ref()
+                .and_then(|a| match &a.resultado.proposta {
+                    Some(crate::analise::Proposta::Dist { ron, .. }) => Some(ron.clone()),
+                    _ => None,
+                })
+                .unwrap_or_default();
+            ui.label(format!("Distribuição: {ron}"));
+            if campos.is_empty() {
+                ui.label("O modelo não tem campos de distribuição.");
+                return false;
+            }
+            *campo = (*campo).min(campos.len() - 1);
+            egui::ComboBox::from_id_salt("campo_dist")
+                .width(300.0)
+                .selected_text(&campos[*campo])
+                .show_ui(ui, |ui| {
+                    for (k, c) in campos.iter().enumerate() {
+                        ui.selectable_value(campo, k, c);
+                    }
+                });
+            ui.weak(format!(
+                "Hoje: {}",
+                m.dist_atual(&campos[*campo])
+                    .unwrap_or_else(|| "(vazio)".into())
+            ));
+            if let Some(a) = m.aviso_trava() {
+                ui.colored_label(egui::Color32::from_rgb(230, 160, 40), a);
+            }
+            if ui
+                .add_enabled(
+                    m.pode_editar(),
+                    egui::Button::new("Aplicar (desfaz na tela Modelo)"),
+                )
+                .clicked()
+            {
+                let c = campos[*campo].clone();
+                return app.aplicar_proposta(Some(&c));
             }
             false
         }

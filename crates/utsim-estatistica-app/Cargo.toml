@@ -2,7 +2,7 @@
 name = "utsim-estatistica-app"
 description = "UTSim Estatística: planilha, análises estatísticas, gráficos e relatórios sobre dados da simulação, reais ou digitados (janela nativa)"
 # Own version and tag (`es-v<version>`), apart from the simulator (docs/plano_estatistica.md).
-version = "0.1.0"
+version = "0.2.0"
 edition.workspace = true
 # eframe 0.36 needs Rust 1.95.
 rust-version = "1.95"
@@ -25,6 +25,13 @@ utsim-pasta.workspace = true
 utsim-ui-tema = { workspace = true, features = ["familia"] }
 serde.workspace = true
 serde_json.workspace = true
+# The simulation (replications and experiments as spreadsheets), the model editor (the
+# fitted `Dist` and `run.replications` written back under the lock) and the fit.
+utsim-core.workspace = true
+utsim-model.workspace = true
+utsim-edit.workspace = true
+utsim-fit.workspace = true
+ron.workspace = true
 # The analysis recipes (pure `analises::run`), shared with the Seis Sigma until they move to
 # a common crate (docs/plano_estatistica.md, section 2).
 utsim-lss-core = { path = "../utsim-lss-core" }

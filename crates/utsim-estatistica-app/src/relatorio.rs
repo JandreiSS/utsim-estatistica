@@ -6,7 +6,7 @@ use utsim_ferramentas::relatorios::{
     Block, Chart, ChartKind, Cover, Document, Kpi, Template, Tone, html, pdf,
 };
 
-use crate::analise::{Caixa, Grafico, Resultado, Tabela};
+use crate::analise::{Caixa, Grafico, Proposta, Resultado, Tabela};
 use crate::planilha::fmt;
 use crate::projeto::Registro;
 
@@ -90,7 +90,11 @@ fn caixas_tabela(caixas: &[Caixa]) -> Tabela {
 fn grafico(doc: &mut Document, g: &Grafico) {
     match g {
         Grafico::Histograma {
-            titulo, valores, ..
+            titulo,
+            valores,
+            bordas,
+            contagens,
+            esperadas,
         } => {
             doc.chart(Chart {
                 title: titulo.clone(),
@@ -98,6 +102,26 @@ fn grafico(doc: &mut Document, g: &Grafico) {
                 kind: ChartKind::Histogram,
                 ..Chart::default()
             });
+            if !esperadas.is_empty() {
+                // Observado e esperado (pela distribuição ajustada) em cada classe.
+                doc.chart(Chart {
+                    title: format!("{titulo}: observado e esperado por classe"),
+                    bars: true,
+                    labels: bordas
+                        .windows(2)
+                        .map(|w| format!("{} a {}", fmt(w[0]), fmt(w[1])))
+                        .collect(),
+                    series: vec![
+                        (
+                            "observado".into(),
+                            contagens.iter().map(|&c| c as f64).collect(),
+                        ),
+                        ("esperado".into(), esperadas.clone()),
+                    ],
+                    kind: ChartKind::Bars,
+                    ..Chart::default()
+                });
+            }
         }
         Grafico::Caixas { titulo, caixas } => {
             // O gerador não desenha caixas: medianas em barras e as medidas em tabela.
@@ -190,6 +214,22 @@ fn secao(doc: &mut Document, it: &Item) {
         };
         doc.callout(tom, "Conclusão", &r.conclusao);
     }
+    match &r.proposta {
+        Some(Proposta::Dist { familia, ron }) => doc.callout(
+            Tone::Info,
+            "Proposta para o modelo",
+            &format!(
+                "Distribuição {familia} para o campo do nó: {ron}. Só vai ao modelo quando \
+                 aplicada e gravada no UTSim Estatística (com a trava do modelo)."
+            ),
+        ),
+        Some(Proposta::Replicacoes(n)) => doc.callout(
+            Tone::Info,
+            "Proposta para o modelo",
+            &format!("run.replications = {n} (aplicada só quando confirmada, com a trava)."),
+        ),
+        None => doc,
+    };
     let destaque: Vec<Kpi> = r
         .valores
         .iter()
