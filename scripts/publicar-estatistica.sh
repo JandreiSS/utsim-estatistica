@@ -55,7 +55,7 @@ fi
     --descricao "Análise estatística da família UTSim" \
     --subtitulo "Análise estatística" \
     --autor "UTSim" \
-    --cor "#7B5BD6" \
+    --cor "#1FB5A3" \
     --icone assets/icone/familia/estatistica_256.png \
     --versao "$VERSAO" \
     --canal "$CANAL" \

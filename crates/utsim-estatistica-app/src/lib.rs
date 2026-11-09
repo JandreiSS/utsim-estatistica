@@ -23,4 +23,4 @@ pub use app::{App, Dialogo, Tela};
 
 pub const TITULO: &str = "UTSim Estatística";
 /// A cor do app (capa dos relatórios e launcher).
-pub const COR: &str = "#7B5BD6";
+pub const COR: &str = "#1FB5A3";
