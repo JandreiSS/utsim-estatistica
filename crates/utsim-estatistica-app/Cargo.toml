@@ -1,0 +1,47 @@
+[package]
+name = "utsim-estatistica-app"
+description = "UTSim Estatística: planilha, análises estatísticas, gráficos e relatórios sobre dados da simulação, reais ou digitados (janela nativa)"
+# Own version and tag (`es-v<version>`), apart from the simulator (docs/plano_estatistica.md).
+version = "0.1.0"
+edition.workspace = true
+# eframe 0.36 needs Rust 1.95.
+rust-version = "1.95"
+
+[[bin]]
+name = "utsim-estatistica"
+path = "src/main.rs"
+
+[lib]
+name = "utsim_estatistica_app"
+path = "src/lib.rs"
+
+[dependencies]
+utsim-stats.workspace = true
+utsim-quality.workspace = true
+utsim-ferramentas.workspace = true
+utsim-posto.workspace = true
+utsim-posto-ui.workspace = true
+utsim-pasta.workspace = true
+utsim-ui-tema = { workspace = true, features = ["familia"] }
+serde.workspace = true
+serde_json.workspace = true
+# The analysis recipes (pure `analises::run`), shared with the Seis Sigma until they move to
+# a common crate (docs/plano_estatistica.md, section 2).
+utsim-lss-core = { path = "../utsim-lss-core" }
+# Finds UTSim Qualidade installed by the launcher (menu Qualidade).
+utsim-launcher-core = { path = "../utsim-launcher-core" }
+# Hash of the spreadsheets (the same sha2 as the other apps).
+sha2 = { version = "=0.10.9", default-features = false, features = ["std"] }
+# xlsx reader (decision D8): the zip of the other crates; the XML is read by hand.
+zip = { version = "=2.6.1", default-features = false, features = ["deflate"] }
+# Same egui as the other apps, so Cargo.lock keeps one egui. Light: glow renderer only.
+eframe = { version = "=0.36.2", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+egui_plot = { version = "=0.37.0", default-features = false }
+
+[dev-dependencies]
+tempfile = "=3.27.0"
+rust_xlsxwriter = { version = "=0.102.0", default-features = false }
+utsim-ui-tema = { workspace = true, features = ["captura"] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
