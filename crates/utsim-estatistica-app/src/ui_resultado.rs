@@ -314,7 +314,7 @@ fn proposta(app: &mut App, ui: &mut egui::Ui, p: &Proposta) {
 
 pub fn historico(app: &mut App, ui: &mut egui::Ui) {
     let Some(u) = app.sessao.unidade.as_ref() else {
-        ui.label("Abra uma unidade na tela Unidade.");
+        ui.label("Abra uma unidade na tela Início.");
         return;
     };
     let regs = crate::projeto::historico(u);
