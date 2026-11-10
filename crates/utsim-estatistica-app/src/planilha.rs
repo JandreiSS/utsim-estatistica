@@ -93,6 +93,9 @@ pub struct Coluna {
     pub nome: String,
     pub tipo: Tipo,
     pub celulas: Vec<String>,
+    /// O tipo foi escolhido à mão: a grade não o deduz de novo dos valores.
+    #[serde(default)]
+    pub tipo_fixo: bool,
 }
 
 impl Coluna {
@@ -101,6 +104,7 @@ impl Coluna {
             nome: nome.to_string(),
             tipo,
             celulas,
+            tipo_fixo: false,
         }
     }
 }

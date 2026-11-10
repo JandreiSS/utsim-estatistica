@@ -216,6 +216,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             if ui.button("Renomear").clicked() {
                 match app.planilha.renomear(*col, nome) {
                     Ok(()) => {
+                        app.grade.registrar(p.colunas.clone());
                         app.alterada = true;
                         return true;
                     }
@@ -227,8 +228,9 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
         Dialogo::NovaColuna { nome } => {
             ui.text_edit_singleline(nome);
             if ui.button("Acrescentar").clicked() {
+                app.grade.registrar(p.colunas.clone());
                 let i = app.planilha.inserir_coluna(nome, Tipo::Numero);
-                app.coluna_sel = Some(i);
+                app.grade.ir(crate::grade::Pos::new(0, i), false);
                 app.alterada = true;
                 return true;
             }
@@ -253,6 +255,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                     .collect();
                 match app.planilha.empilhar(&cols, nome) {
                     Ok(_) => {
+                        app.grade.registrar(p.colunas.clone());
                         app.alterada = true;
                         app.sessao.avisar("Colunas empilhadas.");
                         return true;
@@ -274,6 +277,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             if ui.button("Desempilhar").clicked() {
                 match app.planilha.desempilhar(*valor, *grupo) {
                     Ok(v) => {
+                        app.grade.registrar(p.colunas.clone());
                         app.alterada = true;
                         app.sessao.avisar(format!("{} colunas novas.", v.len()));
                         return true;
@@ -311,6 +315,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                 }
                 match app.planilha.codificar(*col, &pares, nome) {
                     Ok(_) => {
+                        app.grade.registrar(p.colunas.clone());
                         app.alterada = true;
                         return true;
                     }
@@ -338,6 +343,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                     Ok(s) => {
                         let n = s.linhas();
                         app.planilha = s;
+                        app.grade = crate::grade::Grade::default();
                         app.alterada = true;
                         app.gravar_planilha();
                         app.sessao
@@ -356,6 +362,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                 ui.checkbox(crescente, "crescente");
             });
             if ui.button("Ordenar").clicked() {
+                app.grade.registrar(p.colunas.clone());
                 app.planilha.ordenar(*col, *crescente);
                 app.alterada = true;
                 return true;
@@ -390,7 +397,8 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             {
                 match app.planilha.calcular(expressao, nome) {
                     Ok(i) => {
-                        app.coluna_sel = Some(i);
+                        app.grade.registrar(p.colunas.clone());
+                        app.grade.ir(crate::grade::Pos::new(0, i), false);
                         app.alterada = true;
                         return true;
                     }

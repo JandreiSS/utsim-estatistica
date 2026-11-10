@@ -123,6 +123,8 @@ pub struct App {
     pub gravados: Vec<PathBuf>,
     /// Coluna selecionada na planilha.
     pub coluna_sel: Option<usize>,
+    /// O cursor, a seleção, a edição e o desfazer da grade da planilha.
+    pub grade: crate::grade::Grade,
     /// Abre outros programas da família (o UTSim Qualidade). Os testes desligam.
     pub abrir_apps: bool,
     /// O modelo do UTSim aberto (com a trava, ou só de leitura).
@@ -151,6 +153,7 @@ impl App {
             marcadas: BTreeSet::new(),
             gravados: Vec::new(),
             coluna_sel: None,
+            grade: crate::grade::Grade::default(),
             abrir_apps: true,
             modelo: None,
             simulando: None,
@@ -196,6 +199,7 @@ impl App {
         self.planilha = Planilha::nova(&nome, 30);
         self.alterada = true;
         self.coluna_sel = None;
+        self.grade = crate::grade::Grade::default();
         self.tela = Tela::Planilha;
         self.sessao
             .avisar(format!("Planilha '{nome}' criada (ainda não gravada)."));
@@ -237,6 +241,7 @@ impl App {
                 self.planilha = p;
                 self.alterada = false;
                 self.coluna_sel = None;
+                self.grade = crate::grade::Grade::default();
                 self.tela = Tela::Planilha;
                 true
             }
@@ -256,6 +261,7 @@ impl App {
                 self.planilha = p;
                 self.alterada = true;
                 self.coluna_sel = None;
+                self.grade = crate::grade::Grade::default();
                 self.tela = Tela::Planilha;
                 let ok = self.gravar_planilha();
                 if ok {
@@ -296,6 +302,7 @@ impl App {
                 self.planilha = p;
                 self.alterada = true;
                 self.coluna_sel = None;
+                self.grade = crate::grade::Grade::default();
                 self.tela = Tela::Planilha;
                 self.sessao.avisar(format!(
                     "{} aberto. Abra ou crie uma unidade (tela Início) para gravar e analisar.",
@@ -342,6 +349,7 @@ impl App {
                 self.planilha = p;
                 self.alterada = true;
                 self.coluna_sel = None;
+                self.grade = crate::grade::Grade::default();
                 self.tela = Tela::Planilha;
                 let ok = self.gravar_planilha();
                 if ok {
