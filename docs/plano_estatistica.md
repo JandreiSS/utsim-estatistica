@@ -206,4 +206,6 @@ Versão es-0.2.0. Feito:
 - Menu Simulação: comparar cenários pareado por replicação (diferença para o primeiro com IC, Bonferroni de `compare::bonferroni_paired`), precisão e replicações necessárias (`precision`), ajuste de distribuição (`utsim_fit::auto::auto_fit`).
 - Proposta gravada no modelo (`modelo`): `Command::SetFieldSource { FieldSource::Dist }` e `Command::Set` em `run.replications` por `utsim_edit::Document`, sob `utsim_pasta::trava` (app `estatistica`), um passo de desfazer por aplicação, gravação do arquivo inteiro e trava solta ao fechar.
 
-Fica para depois, da linha E2 da seção 5: `utsim-troca` e os pedidos (`ajustar_distribuicao` chega pela tela, ainda não por pedido de outro app), exportar xlsx, pedidos ao Qualidade com dados e Pareto, medições simuladas por `utsim_qualidade_core::simulado`.
+Depois da es-0.2.0 (resto da E2): exportar a planilha em xlsx (`rust_xlsxwriter` =0.102.0, abas Dados e Origem); as medições simuladas das características por `utsim_qualidade_core::simulado::rodar`, em formato longo; Pareto no menu Qualidade, com o CSV `categoria;contagem` já contado (ou somado por uma coluna de números); `--utsim-abrir=<csv ou xlsx>`.
+
+Fica para depois: `utsim-troca` e os pedidos (`ajustar_distribuicao` chega pela tela, ainda não por pedido de outro app), e o Qualidade lendo os CSV de capacidade, MSA e Pareto na área Ferramentas.
