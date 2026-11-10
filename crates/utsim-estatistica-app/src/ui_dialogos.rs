@@ -418,10 +418,10 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             ));
             ui.label(ferramenta.onde());
             ui.add_space(4.0);
-            ui.colored_label(
-                egui::Color32::from_rgb(230, 160, 40),
-                "Ainda sem o pedido entre apps: os dados vão por um CSV gravado na unidade \
-                 (estatistica/para_qualidade/), e o resultado não volta sozinho para cá.",
+            ui.weak(
+                "Os dados vão num CSV gravado na unidade (estatistica/para_qualidade/), e o \
+                 Qualidade abre um estudo com a ferramenta. O resultado ainda não volta sozinho \
+                 para cá.",
             );
             ui.label("Colunas para o CSV, na ordem:");
             for (m, c) in marcadas.iter_mut().zip(&p.colunas) {
@@ -442,7 +442,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             if ui
                 .add_enabled(
                     !cols.is_empty(),
-                    egui::Button::new("Gravar CSV e abrir no Qualidade"),
+                    egui::Button::new("Abrir no Qualidade com estas colunas"),
                 )
                 .clicked()
             {

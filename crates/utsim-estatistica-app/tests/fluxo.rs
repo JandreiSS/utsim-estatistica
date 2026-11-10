@@ -255,7 +255,9 @@ fn xlsx_escrito_por_outro_programa_e_lido() {
     assert_eq!(v.len(), 11);
     assert!((v[3] - 10.3).abs() < 1e-12);
     assert_eq!(v[10], 99.5);
-    assert_eq!(p.celula(11, 0), "");
+    // A linha toda vazia no meio da aba sai (leitor comum de xlsx).
+    assert_eq!(p.linhas(), 11);
+    assert_eq!(p.celula(10, 1), "99.5");
     assert_eq!(p.celula(0, 2), "VERDADEIRO");
     assert!(p.origem.texto().contains("Medidas"));
     assert!(importar::xlsx("m", &bytes, Some("Não existe")).is_err());

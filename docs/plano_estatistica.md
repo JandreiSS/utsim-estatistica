@@ -40,7 +40,7 @@ Levantamento feito no código em 2026-11-09.
 - Faltam transformação de Johnson e intervalos de tolerância.
 - Confiabilidade: Weibull existe sem censura; faltam censura, Kaplan-Meier, B10 e gráficos de probabilidade com censura.
 - Faltam assistente guiado com boletim, séries temporais, bootstrap e equivalência (TOST).
-- `utsim-troca` (pedido e resposta entre apps, seção 2 da integração) ainda não existe.
+- `utsim-troca` existe (pedido, resposta, hashes, argumentos). O Estatística já abre a ferramenta no Qualidade pelos argumentos diretos; falta o Qualidade ler `--utsim-pedido` e gravar a resposta, e o Estatística atender `analisar` e `ajustar_distribuicao`.
 
 ---
 

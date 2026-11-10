@@ -710,17 +710,26 @@ impl App {
             }
         };
         let nome = format!("{}_{}", f.chave(), self.planilha.nome);
+        let ordem = crate::qualidade::ordem(f, &self.planilha, cols);
+        let sub = match (f, ordem.as_slice()) {
+            (Ferramenta::Carta, [rotulo, .., _]) => {
+                crate::qualidade::subgrupo(&self.planilha, *rotulo)
+            }
+            _ => None,
+        };
         match crate::qualidade::gravar_csv(&raiz, &nome, &texto) {
             Ok(c) => {
                 let aberto = if self.abrir_apps {
-                    crate::qualidade::abrir()
+                    crate::qualidade::pedido(f, &c, &raiz, sub)
+                        .and_then(|p| crate::qualidade::abrir(&p.argumentos_diretos()))
                 } else {
                     Err("abrir o UTSim Qualidade está desligado".into())
                 };
                 let msg = match aberto {
                     Ok(()) => format!(
-                        "CSV gravado em {}; o UTSim Qualidade foi aberto.",
-                        c.display()
+                        "CSV gravado em {}; o UTSim Qualidade foi aberto com o pedido de {}.",
+                        c.display(),
+                        f.nome()
                     ),
                     Err(e) => format!("CSV gravado em {}. {e}.", c.display()),
                 };

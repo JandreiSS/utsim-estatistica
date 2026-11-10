@@ -2,7 +2,7 @@
 name = "utsim-estatistica-app"
 description = "UTSim Estatística: planilha, análises estatísticas, gráficos e relatórios sobre dados da simulação, reais ou digitados (janela nativa)"
 # Own version and tag (`es-v<version>`), apart from the simulator (docs/plano_estatistica.md).
-version = "0.2.2"
+version = "0.2.3"
 edition.workspace = true
 # eframe 0.36 needs Rust 1.95.
 rust-version = "1.95"
@@ -41,10 +41,10 @@ rust_xlsxwriter = { version = "=0.102.0", default-features = false }
 utsim-lss-core = { path = "../utsim-lss-core" }
 # Finds UTSim Qualidade installed by the launcher (menu Qualidade).
 utsim-launcher-core = { path = "../utsim-launcher-core" }
+# Pedido entre apps (abrir_ferramenta no Qualidade).
+utsim-troca.workspace = true
 # Hash of the spreadsheets (the same sha2 as the other apps).
 sha2 = { version = "=0.10.9", default-features = false, features = ["std"] }
-# xlsx reader (decision D8): the zip of the other crates; the XML is read by hand.
-zip = { version = "=2.6.1", default-features = false, features = ["deflate"] }
 # Same egui as the other apps, so Cargo.lock keeps one egui. Light: glow renderer only.
 eframe = { version = "=0.36.2", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 egui_plot = { version = "=0.37.0", default-features = false }
