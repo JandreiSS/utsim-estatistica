@@ -124,6 +124,7 @@ pub fn dialogos(app: &mut App, ctx: &egui::Context) {
         Dialogo::Simulacao { .. } => "Abrir replicações ou experimento do UTSim".into(),
         Dialogo::AbrirModelo { .. } => "Abrir modelo para gravar".into(),
         Dialogo::AplicarDist { .. } => "Gravar a distribuição no modelo".into(),
+        Dialogo::DoeCriar(_) => "Criar plano de experimento".into(),
     };
     egui::Window::new(titulo)
         .collapsible(false)
@@ -407,6 +408,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             }
             false
         }
+        Dialogo::DoeCriar(c) => doe_criar(app, ui, c),
         Dialogo::Qualidade {
             ferramenta,
             marcadas,
@@ -613,4 +615,107 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             false
         }
     }
+}
+
+/// DOE > Criar plano: o tipo, os fatores, os centros e a semente; mostra o tamanho antes.
+fn doe_criar(app: &mut App, ui: &mut egui::Ui, c: &mut crate::doe::Criar) -> bool {
+    use crate::doe::{ALFAS, CORRIDAS_PB, PLANOS};
+    egui::Grid::new("doe_criar").num_columns(2).show(ui, |ui| {
+        ui.label("Plano");
+        egui::ComboBox::from_id_salt("doe_plano")
+            .width(220.0)
+            .selected_text(PLANOS[c.plano.min(2)])
+            .show_ui(ui, |ui| {
+                for (k, n) in PLANOS.iter().enumerate() {
+                    ui.selectable_value(&mut c.plano, k, *n);
+                }
+            });
+        ui.end_row();
+        let (min, max) = match c.plano {
+            0 => (2, 23),
+            1 => (2, utsim_doe::MAX_CCD_FACTORS),
+            _ => (3, 5),
+        };
+        c.fatores = c.fatores.clamp(min, max);
+        ui.label("Fatores");
+        ui.add(egui::DragValue::new(&mut c.fatores).range(min..=max));
+        ui.end_row();
+        ui.label("Nomes dos fatores");
+        ui.add(
+            egui::TextEdit::singleline(&mut c.nomes)
+                .hint_text("separados por vírgula (vazio: A, B, C...)")
+                .desired_width(220.0),
+        );
+        ui.end_row();
+        if c.plano == 0 {
+            ui.label("Corridas");
+            let rotulo = |n: usize| {
+                if n == 0 {
+                    "o menor que cabe".to_string()
+                } else {
+                    n.to_string()
+                }
+            };
+            egui::ComboBox::from_id_salt("doe_corridas")
+                .width(220.0)
+                .selected_text(rotulo(CORRIDAS_PB[c.corridas.min(5)]))
+                .show_ui(ui, |ui| {
+                    for (k, n) in CORRIDAS_PB.iter().enumerate() {
+                        ui.selectable_value(&mut c.corridas, k, rotulo(*n));
+                    }
+                });
+            ui.end_row();
+        }
+        if c.plano == 1 {
+            ui.label("Pontos axiais");
+            egui::ComboBox::from_id_salt("doe_alfa")
+                .width(220.0)
+                .selected_text(ALFAS[c.alfa.min(2)])
+                .show_ui(ui, |ui| {
+                    for (k, n) in ALFAS.iter().enumerate() {
+                        ui.selectable_value(&mut c.alfa, k, *n);
+                    }
+                });
+            ui.end_row();
+        }
+        ui.label("Pontos centrais");
+        ui.add(egui::DragValue::new(&mut c.centros).range(0..=20));
+        ui.end_row();
+        ui.label("Semente da ordem");
+        ui.add(egui::DragValue::new(&mut c.semente));
+        ui.end_row();
+    });
+    let plano = c.gerar();
+    match &plano {
+        Ok(d) => {
+            let mut t = format!("{} corridas", d.points.len());
+            if let Some(a) = d.alpha {
+                t.push_str(&format!(", α = {}", crate::planilha::fmt(a)));
+            }
+            if d.blocks > 1 {
+                t.push_str(&format!(", {} blocos", d.blocks));
+            }
+            ui.label(t);
+            if c.plano == 0 && c.centros == 0 && d.points.len() <= c.fatores + 1 {
+                ui.weak(
+                    "Sem graus de liberdade para o erro: acrescente pontos centrais ou mais corridas para analisar os efeitos.",
+                );
+            }
+        }
+        Err(e) => {
+            ui.colored_label(egui::Color32::from_rgb(230, 160, 40), e);
+        }
+    }
+    ui.weak(
+        "A planilha nova traz as corridas em ordem de execução, os fatores codificados (−1 e +1 nos níveis baixo e alto, 0 no centro) e a coluna Resposta para preencher.",
+    );
+    if app.alterada {
+        ui.colored_label(
+            egui::Color32::from_rgb(230, 160, 40),
+            "A planilha aberta tem mudanças não gravadas: grave antes, ou elas se perdem.",
+        );
+    }
+    ui.add_enabled(plano.is_ok(), egui::Button::new("Criar planilha"))
+        .clicked()
+        && app.criar_doe(c)
 }

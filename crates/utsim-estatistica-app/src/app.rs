@@ -94,6 +94,8 @@ pub enum Dialogo {
     AplicarDist {
         campo: usize,
     },
+    /// DOE > Criar plano.
+    DoeCriar(crate::doe::Criar),
 }
 
 /// O resultado mostrado.
@@ -203,6 +205,31 @@ impl App {
         self.tela = Tela::Planilha;
         self.sessao
             .avisar(format!("Planilha '{nome}' criada (ainda não gravada)."));
+    }
+
+    /// Abre como planilha nova (ainda não gravada) o plano de um experimento.
+    pub fn criar_doe(&mut self, c: &crate::doe::Criar) -> bool {
+        match c.gerar() {
+            Ok(d) => {
+                let p = crate::doe::planilha(c, &d);
+                let n = p.linhas();
+                let resposta = p.colunas.last().map(|c| c.nome.clone()).unwrap_or_default();
+                self.planilha = p;
+                self.alterada = true;
+                self.coluna_sel = None;
+                self.grade = crate::grade::Grade::default();
+                self.tela = Tela::Planilha;
+                self.sessao.avisar(format!(
+                    "Plano criado com {n} corridas, em ordem de execução (ainda não gravado). Rode cada linha, preencha a coluna {} e use o menu DOE (Analisar superfície de resposta ou Otimizar respostas).",
+                    resposta
+                ));
+                true
+            }
+            Err(e) => {
+                self.sessao.falhar(e);
+                false
+            }
+        }
     }
 
     /// Grava a planilha aberta na unidade.
@@ -892,6 +919,17 @@ impl App {
                         .clicked()
                     {
                         self.tela = Tela::Modelo;
+                    }
+                });
+                ui.menu_button("DOE", |ui| {
+                    if ui.button("Criar plano…").clicked() {
+                        self.dialogo = Some(Dialogo::DoeCriar(crate::doe::Criar::default()));
+                    }
+                    ui.separator();
+                    for t in itens_do_menu(Grupo::Doe) {
+                        if ui.button(t.titulo()).clicked() {
+                            self.dialogo = Some(Dialogo::Analise(Pedido::novo(t, &self.planilha)));
+                        }
                     }
                 });
                 ui.menu_button("Gráficos", |ui| {

@@ -66,6 +66,7 @@ fn cada_item_do_menu_roda_sobre_dados_importados() {
         Grupo::Poder,
         Grupo::Simulacao,
         Grupo::Graficos,
+        Grupo::Doe,
     ] {
         for t in itens_do_menu(g) {
             let mut ped = Pedido::novo(t, &p);
@@ -83,6 +84,14 @@ fn cada_item_do_menu_roda_sobre_dados_importados() {
                 }
                 Tipo::Regressao => {
                     ped.valores = vec![col("tempo"), lista(&["temperatura", "antes"])]
+                }
+                Tipo::Superficie => {
+                    ped.valores[0] = col("tempo");
+                    ped.valores[1] = lista(&["temperatura"]);
+                }
+                Tipo::Desejabilidade => {
+                    ped.valores[0] = lista(&["temperatura"]);
+                    ped.valores[1] = lista(&["tempo"]);
                 }
                 _ => {}
             }

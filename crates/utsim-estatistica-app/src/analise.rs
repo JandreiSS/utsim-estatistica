@@ -33,6 +33,8 @@ pub enum Grupo {
     Poder,
     Simulacao,
     Graficos,
+    /// O menu DOE (planejamento de experimentos).
+    Doe,
 }
 
 impl Grupo {
@@ -46,6 +48,7 @@ impl Grupo {
             Grupo::Poder => "Poder e tamanho de amostra",
             Grupo::Simulacao => "Simulação",
             Grupo::Graficos => "Gráficos",
+            Grupo::Doe => "DOE",
         }
     }
 }
@@ -81,6 +84,8 @@ pub enum Tipo {
     Cenarios,
     Precisao,
     AjusteDistribuicao,
+    Superficie,
+    Desejabilidade,
 }
 
 /// O que um campo do formulário pede.
@@ -144,7 +149,7 @@ const fn opcao(rotulo: &'static str, opcoes: &'static [&'static str]) -> Campo {
 }
 
 impl Tipo {
-    pub const TODOS: [Tipo; 27] = [
+    pub const TODOS: [Tipo; 29] = [
         Tipo::Descritiva,
         Tipo::Normalidade,
         Tipo::TUma,
@@ -172,6 +177,8 @@ impl Tipo {
         Tipo::Cenarios,
         Tipo::Precisao,
         Tipo::AjusteDistribuicao,
+        Tipo::Superficie,
+        Tipo::Desejabilidade,
     ];
 
     pub fn titulo(self) -> &'static str {
@@ -203,6 +210,8 @@ impl Tipo {
             Tipo::Cenarios => "Comparar cenários",
             Tipo::Precisao => "Precisão e replicações necessárias",
             Tipo::AjusteDistribuicao => "Ajuste de distribuição",
+            Tipo::Superficie => "Analisar superfície de resposta",
+            Tipo::Desejabilidade => "Otimizar respostas (desejabilidade)",
         }
     }
 
@@ -230,6 +239,7 @@ impl Tipo {
             Tipo::Histograma | Tipo::Boxplot | Tipo::ProbNormal | Tipo::Dispersao => {
                 Grupo::Graficos
             }
+            Tipo::Superficie | Tipo::Desejabilidade => Grupo::Doe,
         }
     }
 
@@ -305,6 +315,37 @@ impl Tipo {
                 numero("Valor da meia-largura", 5.0),
                 numero("Confiança", NIVEL),
             ],
+            Tipo::Superficie => vec![
+                coluna("Resposta"),
+                colunas("Fatores (codificados)", 1),
+                opcao("Modelo", &crate::doe::MODELOS),
+            ],
+            Tipo::Desejabilidade => {
+                let mut v = vec![
+                    colunas("Fatores (codificados)", 1),
+                    colunas("Respostas (uma ou duas)", 1),
+                ];
+                for (o, i, a, s) in [
+                    (
+                        "Objetivo da resposta 1",
+                        "Limite inferior 1",
+                        "Alvo 1 (só no objetivo alvo)",
+                        "Limite superior 1",
+                    ),
+                    (
+                        "Objetivo da resposta 2",
+                        "Limite inferior 2",
+                        "Alvo 2 (só no objetivo alvo)",
+                        "Limite superior 2",
+                    ),
+                ] {
+                    v.push(opcao(o, &crate::doe::OBJETIVOS));
+                    v.push(numero(i, 0.0));
+                    v.push(numero(a, 0.5));
+                    v.push(numero(s, 1.0));
+                }
+                v
+            }
             Tipo::AjusteDistribuicao => vec![
                 coluna("Dados"),
                 opcao(
@@ -1074,6 +1115,8 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         Tipo::Cenarios => crate::analise_simulacao::cenarios(pedido, p)?,
         Tipo::Precisao => crate::analise_simulacao::precisao(pedido, p)?,
         Tipo::AjusteDistribuicao => crate::analise_simulacao::ajuste(pedido, p)?,
+        Tipo::Superficie => crate::doe::superficie(pedido, p)?,
+        Tipo::Desejabilidade => crate::doe::desejabilidade(pedido, p)?,
         Tipo::Dispersao => {
             let (a, b) = (col(0)?, col(1)?);
             let (x, y) = pares(p, a, b);
