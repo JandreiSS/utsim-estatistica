@@ -35,7 +35,7 @@ Levantamento feito no código em 2026-11-09.
 
 - Não há planilha editável com colunas tipadas nem as operações de dados (empilhar, desempilhar, codificar, subconjunto, calculadora).
 - Não há leitor de xlsx.
-- DOE só de dois níveis: faltam Plackett-Burman, superfície de resposta (composto central, Box-Behnken), desejabilidade e a ligação com o simulador.
+- DOE só de dois níveis: faltam Plackett-Burman, superfície de resposta (composto central, Box-Behnken), desejabilidade e a ligação com o simulador. (Os planos, o modelo de segunda ordem e a desejabilidade já estão em `utsim-doe`; faltam as telas e a ligação com o simulador.)
 - Regressão só linear múltipla: faltam GLM com fatores aleatórios e aninhados, stepwise, logística.
 - Faltam transformação de Johnson e intervalos de tolerância.
 - Confiabilidade: Weibull existe sem censura; faltam censura, Kaplan-Meier, B10 e gráficos de probabilidade com censura.
@@ -75,7 +75,7 @@ Situação: **sim** (pronto numa crate), **parcial**, **não**. Prioridade: P1 e
 | Gráficos | Histograma, boxplot, probabilidade normal, dispersão | sim (dados) | `utsim-stats::descriptive` | P1 | E1 |
 | Gráficos | Matriz de dispersão, intervalo, sequência, efeitos principais e interação | parcial | `utsim-stats` | P2 | E2 a E3 |
 | DOE | 2^k completo e fracionado, Lenth | sim | `utsim-stats::doe` | P2 | E3 |
-| DOE | Plackett-Burman, composto central, Box-Behnken, desejabilidade | não | `utsim-doe` (nova) | P2 | E3 |
+| DOE | Plackett-Burman, composto central, Box-Behnken, desejabilidade | sim (sem tela) | `utsim-doe` | P2 | E3 |
 | DOE | Rodar o plano no simulador | parcial | `utsim-model::experiment` | P2 | E3 |
 | Qualidade | Cartas, capacidade, MSA | sim | `utsim-quality` | P1 (atalho) | E1 abre no Qualidade |
 | Qualidade | Amostragem de aceitação, DPMO | sim | `utsim-qualidade-core` | P2 (atalho) | E2 abre no Qualidade |
