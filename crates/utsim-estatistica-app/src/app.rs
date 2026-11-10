@@ -940,46 +940,55 @@ impl App {
         });
     }
 
+    /// A barra lateral: o app, a unidade aberta e as telas em grupos. Sem unidade, só o
+    /// Início fica ativo. As ações (abrir, analisar, simular) seguem nos menus do topo.
     fn navegacao(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal_wrapped(|ui| {
-            ui.strong(crate::TITULO);
-            ui.separator();
-            if ui
-                .selectable_label(self.tela == Tela::Unidade, "Início")
-                .clicked()
-            {
-                self.tela = Tela::Unidade;
-            }
-            ui.add_enabled_ui(self.sessao.unidade.is_some(), |ui| {
-                let titulo_planilha = if self.alterada {
-                    format!("Planilha: {} •", self.planilha.nome)
-                } else {
-                    format!("Planilha: {}", self.planilha.nome)
-                };
-                for (t, nome) in [
-                    (Tela::Planilha, titulo_planilha),
-                    (Tela::Resultado, "Resultado".to_string()),
-                    (Tela::Historico, "Histórico".to_string()),
-                ] {
-                    if ui.selectable_label(self.tela == t, nome).clicked() {
-                        self.tela = t;
-                    }
-                }
-                if let Some(m) = &self.modelo {
-                    let nome = if m.pendente() {
-                        format!("Modelo: {} •", m.nome())
-                    } else {
-                        format!("Modelo: {}", m.nome())
-                    };
-                    if ui
-                        .selectable_label(self.tela == Tela::Modelo, nome)
-                        .clicked()
-                    {
-                        self.tela = Tela::Modelo;
-                    }
-                }
+        use utsim_ui_tema::navegacao::{Barra, Grupo, Item};
+        let sem = self.sessao.unidade.is_none();
+        let motivo = "Abra uma unidade no Início.";
+        let marca = |alterado: bool, t: String| if alterado { format!("{t} •") } else { t };
+        let planilha = marca(self.alterada, format!("Planilha: {}", self.planilha.nome));
+        let modelo = self
+            .modelo
+            .as_ref()
+            .map(|m| marca(m.pendente(), format!("Modelo: {}", m.nome())));
+        let mut grupos = vec![
+            Grupo {
+                titulo: None,
+                itens: vec![Item::novo(Tela::Unidade, "Início")],
+            },
+            Grupo {
+                titulo: Some("Dados"),
+                itens: vec![
+                    Item::novo(Tela::Planilha, planilha.as_str()).bloqueado_se(sem, motivo),
+                ],
+            },
+            Grupo {
+                titulo: Some("Análise"),
+                itens: vec![
+                    Item::novo(Tela::Resultado, "Resultado").bloqueado_se(sem, motivo),
+                    Item::novo(Tela::Historico, "Histórico").bloqueado_se(sem, motivo),
+                ],
+            },
+        ];
+        if let Some(m) = &modelo {
+            grupos.push(Grupo {
+                titulo: Some("Modelo do UTSim"),
+                itens: vec![Item::novo(Tela::Modelo, m.as_str()).bloqueado_se(sem, motivo)],
             });
-        });
+        }
+        let linhas = match &self.sessao.unidade {
+            Some(_) => vec![self.nome_unidade(), format!("autor: {}", self.autor())],
+            None => vec!["Nenhuma unidade aberta".to_string()],
+        };
+        Barra {
+            nome: crate::TITULO,
+            cor: MARCA.cor,
+            icone: MARCA.icone,
+            linhas: &linhas,
+            grupos: &grupos,
+        }
+        .mostrar(ui, &mut self.tela);
     }
 
     pub fn draw(&mut self, ui: &mut egui::Ui) {
@@ -990,10 +999,11 @@ impl App {
         if let Some(m) = self.modelo.as_mut() {
             m.renovar_se_preciso(agora);
         }
-        egui::Panel::top("menus").show(ui, |ui| {
-            self.menus(ui);
-            self.navegacao(ui);
-        });
+        egui::Panel::left("navegacao")
+            .default_size(utsim_ui_tema::navegacao::LARGURA)
+            .resizable(false)
+            .show(ui, |ui| self.navegacao(ui));
+        egui::Panel::top("menus").show(ui, |ui| self.menus(ui));
         egui::Panel::bottom("estado").show(ui, |ui| self.sessao.barra(ui));
         let ctx = ui.ctx().clone();
         egui::CentralPanel::default().show(ui, |ui| match self.tela {
