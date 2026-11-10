@@ -28,6 +28,7 @@ fn abertura_picture() {
     app.abrir_apps = false;
     let ctx = Context::default();
     utsim_ui_tema::install(&ctx);
+    utsim_ui_tema::usar_cor_do_app(&ctx, utsim_estatistica_app::app::MARCA.cor);
     let mut cap = Captura::new(ctx, vec2(1440.0, 900.0));
     let img = cap.imagem(3, |ui| app.draw(ui));
     conferir(&img, "estatistica_abertura_primeira_vez");
