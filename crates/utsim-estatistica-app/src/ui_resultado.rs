@@ -12,7 +12,7 @@ use crate::planilha::fmt;
 
 const ALTURA_GRAFICO: f32 = 260.0;
 
-fn tabela(ui: &mut egui::Ui, id: &str, t: &Tabela) {
+pub(crate) fn tabela(ui: &mut egui::Ui, id: &str, t: &Tabela) {
     if !t.titulo.is_empty() {
         ui.strong(&t.titulo);
     }

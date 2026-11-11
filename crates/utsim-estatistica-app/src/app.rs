@@ -96,6 +96,11 @@ pub enum Dialogo {
     },
     /// DOE > Criar plano.
     DoeCriar(crate::doe::Criar),
+    /// Os indicadores que o UTSim Qualidade devolveu.
+    RespostaQualidade {
+        titulo: String,
+        resultado: crate::analise::Resultado,
+    },
 }
 
 /// O resultado mostrado.
@@ -129,6 +134,10 @@ pub struct App {
     pub grade: crate::grade::Grade,
     /// Abre outros programas da família (o UTSim Qualidade). Os testes desligam.
     pub abrir_apps: bool,
+    /// Pedidos ao UTSim Qualidade à espera da resposta (gravada quando ele fecha).
+    pub aguardando: Vec<utsim_troca::Pedido>,
+    /// A última conferência das respostas.
+    conferido: Option<std::time::Instant>,
     /// O modelo do UTSim aberto (com a trava, ou só de leitura).
     pub modelo: Option<ModeloAberto>,
     /// Uma simulação rodando em segundo plano: o arquivo e o canal do resultado.
@@ -157,6 +166,8 @@ impl App {
             coluna_sel: None,
             grade: crate::grade::Grade::default(),
             abrir_apps: true,
+            aguardando: Vec::new(),
+            conferido: None,
             modelo: None,
             simulando: None,
             versao_lida: u64::MAX,
@@ -428,6 +439,75 @@ impl App {
         self.sessao
             .avisar(format!("Simulando {}…", caminho.display()));
         self.simulando = Some((caminho, rx));
+    }
+
+    /// Confere as respostas dos pedidos ao Qualidade. Uma resposta concluída abre na
+    /// janela "Resposta do UTSim Qualidade"; erro ou cancelamento vão para a barra. Com
+    /// outra janela aberta, espera ela fechar (a resposta fica no disco). Lê uma resposta
+    /// por vez e devolve quantas chegaram.
+    pub fn conferir_respostas(&mut self) -> usize {
+        if self.dialogo.is_some() {
+            return 0;
+        }
+        let mut chegaram = 0;
+        let pendentes = std::mem::take(&mut self.aguardando);
+        for p in pendentes {
+            if chegaram > 0 {
+                self.aguardando.push(p);
+                continue;
+            }
+            match utsim_troca::Resposta::ler(&p) {
+                Ok(None) => self.aguardando.push(p),
+                // Um arquivo gerado ainda sendo gravado: tenta de novo na próxima vez.
+                Err(utsim_troca::Erro::Io(..)) => self.aguardando.push(p),
+                Ok(Some(r)) => {
+                    chegaram += 1;
+                    let nome = p.ferramenta.clone().unwrap_or_else(|| "estudo".into());
+                    match r.estado {
+                        utsim_troca::Estado::Concluido => {
+                            let resultado = crate::qualidade::resultado_da_resposta(&r);
+                            self.sessao.avisar(format!(
+                                "O UTSim Qualidade respondeu: {}.",
+                                resultado.conclusao
+                            ));
+                            self.dialogo = Some(Dialogo::RespostaQualidade {
+                                titulo: format!("Resposta do UTSim Qualidade ({nome})"),
+                                resultado,
+                            });
+                        }
+                        utsim_troca::Estado::Cancelado => self.sessao.avisar(
+                            "O estudo foi fechado no UTSim Qualidade sem resultado (cancelado).",
+                        ),
+                        _ => self.sessao.falhar(format!(
+                            "O UTSim Qualidade não concluiu o estudo: {}",
+                            r.mensagem.as_deref().unwrap_or("sem mensagem")
+                        )),
+                    }
+                }
+                Err(e) => {
+                    chegaram += 1;
+                    self.sessao.falhar(format!(
+                        "A resposta do UTSim Qualidade não pôde ser lida: {e}"
+                    ));
+                }
+            }
+        }
+        chegaram
+    }
+
+    fn receber_respostas(&mut self, ctx: &egui::Context) {
+        if self.aguardando.is_empty() {
+            return;
+        }
+        let agora = std::time::Instant::now();
+        if self
+            .conferido
+            .is_none_or(|t| agora.duration_since(t) >= std::time::Duration::from_secs(2))
+        {
+            self.conferido = Some(agora);
+            self.conferir_respostas();
+        }
+        ctx.request_repaint_after(std::time::Duration::from_secs(2));
     }
 
     fn receber_simulacao(&mut self, ctx: &egui::Context) {
@@ -746,15 +826,22 @@ impl App {
         };
         match crate::qualidade::gravar_csv(&raiz, &nome, &texto) {
             Ok(c) => {
-                let aberto = if self.abrir_apps {
-                    crate::qualidade::pedido(f, &c, &raiz, sub)
-                        .and_then(|p| crate::qualidade::abrir(&p.argumentos_diretos()))
-                } else {
-                    Err("abrir o UTSim Qualidade está desligado".into())
-                };
+                let aberto = crate::qualidade::pedido(f, &c, &raiz, sub).and_then(|mut p| {
+                    let arquivo = p
+                        .gravar(&crate::qualidade::pasta_pedidos(&raiz))
+                        .map_err(|e| e.to_string())?;
+                    if !self.abrir_apps {
+                        return Err("abrir o UTSim Qualidade está desligado".into());
+                    }
+                    crate::qualidade::abrir(&utsim_troca::Pedido::argumentos(&arquivo))?;
+                    self.aguardando.push(p);
+                    Ok(())
+                });
                 let msg = match aberto {
                     Ok(()) => format!(
-                        "CSV gravado em {}; o UTSim Qualidade foi aberto com o pedido de {}.",
+                        "CSV gravado em {}; o UTSim Qualidade foi aberto com o pedido de {}. \
+                         Os indicadores voltam para cá quando você fechar o Qualidade \
+                         (com o Estatística aberto).",
                         c.display(),
                         f.nome()
                     ),
@@ -1033,6 +1120,7 @@ impl App {
         self.sessao.atualizar_se_preciso(ui.ctx());
         self.sincronizar();
         self.receber_simulacao(ui.ctx());
+        self.receber_respostas(ui.ctx());
         let agora = ui.ctx().input(|i| i.time);
         if let Some(m) = self.modelo.as_mut() {
             m.renovar_se_preciso(agora);

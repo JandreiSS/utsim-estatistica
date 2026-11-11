@@ -313,6 +313,71 @@ fn operacoes_de_dados_e_csv_para_o_qualidade() {
 }
 
 #[test]
+fn pedido_ao_qualidade_e_a_resposta_voltam() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = unidade(dir.path());
+    importar_csv(&mut app, dir.path());
+    let tempo = app.planilha.indice("tempo").unwrap();
+    app.enviar_qualidade(Ferramenta::Capacidade, &[tempo])
+        .expect("CSV gravado");
+    // O pedido fica gravado na unidade mesmo com a abertura dos apps desligada.
+    let pasta = dir
+        .path()
+        .join("unidade")
+        .join("estatistica")
+        .join("pedidos");
+    let arquivo = std::fs::read_dir(&pasta)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|c| c.to_string_lossy().ends_with(utsim_troca::SUFIXO_PEDIDO))
+        .expect("pedido gravado");
+    let pedido = utsim_troca::Pedido::ler(&arquivo).unwrap();
+    pedido.conferir_entrada().unwrap();
+    assert_eq!(pedido.acao, utsim_troca::acao::ABRIR_FERRAMENTA);
+    app.aguardando.push(pedido.clone());
+    // Sem resposta ainda: continua esperando.
+    assert_eq!(app.conferir_respostas(), 0);
+    assert_eq!(app.aguardando.len(), 1);
+    let mut r = utsim_troca::Resposta::nova(
+        &pedido,
+        utsim_troca::Estado::Concluido,
+        utsim_troca::Origem::default(),
+    );
+    r.resultado = Some(utsim_troca::Resultado {
+        ferramenta: "capacidade".into(),
+        formato: 1,
+        dados: serde_json::json!({
+            "estudo": "e1",
+            "id": "a1",
+            "aplicacoes": [{
+                "titulo": "Capacidade de tempo",
+                "ferramenta": "capacidade",
+                "indicadores": [
+                    {"nome": "Cpk", "valor": 1.12, "nota": "abaixo de 1,33"},
+                    {"nome": "Ppk", "valor": 1.05, "nota": null}
+                ],
+                "achados": ["processo descentrado"],
+                "avisos": ["poucos dados"],
+                "conclusao": "processo capaz por pouco"
+            }]
+        }),
+    });
+    r.gravar(pedido.resposta.as_ref().unwrap()).unwrap();
+    assert_eq!(app.conferir_respostas(), 1);
+    assert!(app.aguardando.is_empty());
+    match &app.dialogo {
+        Some(utsim_estatistica_app::app::Dialogo::RespostaQualidade { resultado, .. }) => {
+            assert_eq!(resultado.conclusao, "processo capaz por pouco");
+            assert_eq!(resultado.valor("Cpk"), Some(1.12));
+            assert_eq!(resultado.tabelas[0].linhas.len(), 2);
+            assert_eq!(resultado.tabelas[1].linhas[0][0], "processo descentrado");
+            assert_eq!(resultado.avisos, vec!["poucos dados".to_string()]);
+        }
+        outro => panic!("esperava a resposta do Qualidade, veio {outro:?}"),
+    }
+}
+
+#[test]
 fn utsim_abrir_carrega_o_arquivo_numa_planilha_nova() {
     let dir = tempfile::tempdir().unwrap();
     let c = dir.path().join("dados.csv");

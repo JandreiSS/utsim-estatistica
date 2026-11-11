@@ -1,9 +1,9 @@
 //! Capacidade, cartas de controle e MSA abrem no UTSim Qualidade (decisão D3 e regra 2 da
 //! integração da família: a ferramenta fica num lugar só). O Estatística grava as colunas
-//! escolhidas num CSV e abre o Qualidade com o pedido `abrir_ferramenta` de `utsim-troca`.
-//! Enquanto o Qualidade não lê o arquivo de pedido, vão os argumentos diretos equivalentes
-//! (`--utsim-abrir=<csv> --utsim-ferramenta=<chave>`), e o Qualidade cria um estudo com a
-//! ferramenta e os dados.
+//! escolhidas num CSV, grava o pedido `abrir_ferramenta` de `utsim-troca` em
+//! `estatistica/pedidos/` da unidade e abre o Qualidade com `--utsim-pedido=<arquivo>`. O
+//! Qualidade cria um estudo com a ferramenta e os dados e, ao fechar, grava a resposta ao
+//! lado do pedido; o Estatística a lê e mostra os indicadores ([`resultado_da_resposta`]).
 
 use std::path::{Path, PathBuf};
 
@@ -201,6 +201,119 @@ pub fn pedido(
     p.contexto.unidade = Some(unidade.to_path_buf());
     p.entrada.subgrupo = subgrupo;
     Ok(p)
+}
+
+/// A pasta dos pedidos do Estatística na unidade.
+pub fn pasta_pedidos(raiz: &Path) -> PathBuf {
+    raiz.join("estatistica").join("pedidos")
+}
+
+fn texto_json(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::Null => String::new(),
+        serde_json::Value::Number(n) => n
+            .as_f64()
+            .map(crate::planilha::fmt)
+            .unwrap_or_else(|| n.to_string()),
+        outro => outro.to_string(),
+    }
+}
+
+fn lista_de_textos(v: Option<&serde_json::Value>) -> Vec<String> {
+    match v {
+        Some(serde_json::Value::Array(a)) => a
+            .iter()
+            .map(|x| match x {
+                // Um achado em objeto: o texto, a descrição ou o título, se houver.
+                serde_json::Value::Object(o) => ["texto", "descricao", "titulo", "mensagem"]
+                    .iter()
+                    .find_map(|k| o.get(*k).map(texto_json))
+                    .unwrap_or_else(|| x.to_string()),
+                _ => texto_json(x),
+            })
+            .filter(|s| !s.trim().is_empty())
+            .collect(),
+        Some(serde_json::Value::String(s)) if !s.trim().is_empty() => vec![s.clone()],
+        _ => Vec::new(),
+    }
+}
+
+/// O que o Qualidade respondeu, como um resultado do Estatística: uma tabela de
+/// indicadores por aplicação (`dados.aplicacoes[]`: título, indicadores com nome, valor e
+/// nota, achados, avisos, conclusão). Campos que faltam ficam de fora.
+pub fn resultado_da_resposta(r: &utsim_troca::Resposta) -> crate::analise::Resultado {
+    use crate::analise::{Resultado, Tabela};
+    let mut out = Resultado::default();
+    let aplicacoes = r
+        .resultado
+        .as_ref()
+        .and_then(|x| x.dados.get("aplicacoes"))
+        .and_then(|a| a.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let mut conclusoes = Vec::new();
+    for a in &aplicacoes {
+        let titulo = a.get("titulo").map(texto_json).unwrap_or_default();
+        let mut t = Tabela {
+            titulo: if titulo.is_empty() {
+                "Indicadores".into()
+            } else {
+                titulo.clone()
+            },
+            cabecalho: vec!["Indicador".into(), "valor".into(), "nota".into()],
+            linhas: Vec::new(),
+        };
+        for i in a
+            .get("indicadores")
+            .and_then(|x| x.as_array())
+            .into_iter()
+            .flatten()
+        {
+            let nome = i.get("nome").map(texto_json).unwrap_or_default();
+            let valor = i.get("valor");
+            if let Some(v) = valor.and_then(|v| v.as_f64()) {
+                let rotulo = if aplicacoes.len() > 1 && !titulo.is_empty() {
+                    format!("{titulo}: {nome}")
+                } else {
+                    nome.clone()
+                };
+                out.valores.push((rotulo, v));
+            }
+            t.linhas.push(vec![
+                nome,
+                valor.map(texto_json).unwrap_or_default(),
+                i.get("nota").map(texto_json).unwrap_or_default(),
+            ]);
+        }
+        if !t.linhas.is_empty() {
+            out.tabelas.push(t);
+        }
+        let achados = lista_de_textos(a.get("achados"));
+        if !achados.is_empty() {
+            let sufixo = if titulo.is_empty() {
+                String::new()
+            } else {
+                format!(" ({titulo})")
+            };
+            out.tabelas.push(Tabela {
+                titulo: format!("Achados{sufixo}"),
+                cabecalho: vec!["Achado".into()],
+                linhas: achados.into_iter().map(|x| vec![x]).collect(),
+            });
+        }
+        out.avisos.extend(lista_de_textos(a.get("avisos")));
+        let c = a.get("conclusao").map(texto_json).unwrap_or_default();
+        if !c.trim().is_empty() {
+            conclusoes.push(c);
+        }
+    }
+    out.conclusao = if conclusoes.is_empty() {
+        "o UTSim Qualidade concluiu o estudo".into()
+    } else {
+        conclusoes.join("; ")
+    };
+    out
 }
 
 /// Abre o Qualidade com os argumentos dados (sem esperar).

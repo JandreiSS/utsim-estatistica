@@ -125,6 +125,7 @@ pub fn dialogos(app: &mut App, ctx: &egui::Context) {
         Dialogo::AbrirModelo { .. } => "Abrir modelo para gravar".into(),
         Dialogo::AplicarDist { .. } => "Gravar a distribuição no modelo".into(),
         Dialogo::DoeCriar(_) => "Criar plano de experimento".into(),
+        Dialogo::RespostaQualidade { titulo, .. } => titulo.clone(),
     };
     egui::Window::new(titulo)
         .collapsible(false)
@@ -409,6 +410,21 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             false
         }
         Dialogo::DoeCriar(c) => doe_criar(app, ui, c),
+        Dialogo::RespostaQualidade { resultado, .. } => {
+            ui.label(&resultado.conclusao);
+            egui::ScrollArea::vertical()
+                .max_height(420.0)
+                .show(ui, |ui| {
+                    for (k, t) in resultado.tabelas.iter().enumerate() {
+                        crate::ui_resultado::tabela(ui, &format!("resposta_qualidade_{k}"), t);
+                    }
+                    for a in &resultado.avisos {
+                        ui.colored_label(egui::Color32::from_rgb(230, 160, 40), a);
+                    }
+                });
+            ui.separator();
+            ui.button("Fechar").clicked()
+        }
         Dialogo::Qualidade {
             ferramenta,
             marcadas,
@@ -422,8 +438,8 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             ui.add_space(4.0);
             ui.weak(
                 "Os dados vão num CSV gravado na unidade (estatistica/para_qualidade/), e o \
-                 Qualidade abre um estudo com a ferramenta. O resultado ainda não volta sozinho \
-                 para cá.",
+                 Qualidade abre um estudo com a ferramenta. Ao fechar o Qualidade, os \
+                 indicadores do estudo voltam para cá.",
             );
             ui.label("Colunas para o CSV, na ordem:");
             for (m, c) in marcadas.iter_mut().zip(&p.colunas) {
