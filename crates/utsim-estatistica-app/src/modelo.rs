@@ -9,6 +9,7 @@
 //! - Cada aplicação é um passo de desfazer; nada vai ao disco até "Gravar", que grava o
 //!   arquivo inteiro de uma vez e renova a trava. Fechar solta a trava.
 
+use crate::texto::{fx, tx, vx};
 use std::path::{Path, PathBuf};
 
 use utsim_core::Dist;
@@ -82,11 +83,13 @@ impl ModeloAberto {
     /// "Em edição por ..." quando outra pessoa ou outro app tem a trava.
     pub fn aviso_trava(&self) -> Option<String> {
         match &self.estado {
-            Estado::DeOutro(t) => Some(format!(
-                "Em edição por {} no {} desde {}: o modelo está só para leitura.",
-                t.pessoa,
-                t.app,
-                hora(t.desde_ms)
+            Estado::DeOutro(t) => Some(fx(
+                "modelo-em_edicao_por_no_desde",
+                &[
+                    ("pessoa", vx(&t.pessoa)),
+                    ("app", vx(&t.app)),
+                    ("desde_ms", vx(&hora(t.desde_ms))),
+                ],
             )),
             Estado::Minha => None,
         }
@@ -124,16 +127,22 @@ impl ModeloAberto {
         } else {
             Err(self
                 .aviso_trava()
-                .unwrap_or_else(|| "O modelo está só para leitura.".into()))
+                .unwrap_or_else(|| tx("modelo-o_modelo_esta_so_para").into()))
         }
     }
 
     /// Grava a `Dist` (uma linha de RON) no campo, como um passo de desfazer.
     pub fn aplicar_dist(&mut self, campo: &str, dist_ron: &str) -> Result<(), String> {
         self.exigir_edicao()?;
-        let dist: Dist = ron::from_str(dist_ron.trim())
-            .map_err(|e| format!("distribuição inválida ({dist_ron}): {e}"))?;
-        let antes = self.dist_atual(campo).unwrap_or_else(|| "(vazio)".into());
+        let dist: Dist = ron::from_str(dist_ron.trim()).map_err(|e| {
+            fx(
+                "modelo-distribuicao_invalida",
+                &[("dist_ron", vx(&dist_ron)), ("e", vx(&e))],
+            )
+        })?;
+        let antes = self
+            .dist_atual(campo)
+            .unwrap_or_else(|| tx("modelo-vazio").into());
         self.doc.apply(Command::SetFieldSource {
             field: campo.to_string(),
             source: FieldSource::Dist(dist),
@@ -147,14 +156,17 @@ impl ModeloAberto {
     pub fn aplicar_replicacoes(&mut self, n: u32) -> Result<(), String> {
         self.exigir_edicao()?;
         if n == 0 {
-            return Err("o número de replicações precisa ser ao menos 1".into());
+            return Err(tx("modelo-o_numero_de_replicacoes_precisa").into());
         }
         let antes = self.replicacoes();
         self.doc.apply(Command::Set {
             key: "run.replications".into(),
             value: n.to_string(),
         })?;
-        self.passos.push(format!("run.replications: {antes} → {n}"));
+        self.passos.push(fx(
+            "modelo-run_replications",
+            &[("antes", vx(&antes)), ("n", vx(&n))],
+        ));
         Ok(())
     }
 

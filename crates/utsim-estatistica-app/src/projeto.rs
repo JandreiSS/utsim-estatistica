@@ -8,6 +8,7 @@
 //!   recalcula; o hash diz se os dados mudaram;
 //! - relatórios em `relatorios/`.
 
+use crate::texto::{fx, vx};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -155,8 +156,12 @@ pub struct Reexecucao {
 
 /// Relê a planilha do registro e recalcula.
 pub fn rodar_de_novo(u: &Unidade, reg: &Registro) -> Result<Reexecucao, String> {
-    let p = ler_planilha(u, &reg.planilha_id)
-        .map_err(|e| format!("a planilha '{}' não pôde ser lida: {e}", reg.planilha_nome))?;
+    let p = ler_planilha(u, &reg.planilha_id).map_err(|e| {
+        fx(
+            "projeto-a_planilha_nao_pode_ser",
+            &[("planilha_nome", vx(&reg.planilha_nome)), ("e", vx(&e))],
+        )
+    })?;
     let resultado = analise::executar(&reg.pedido, &p)?;
     Ok(Reexecucao {
         mudou: p.hash() != reg.planilha_hash,

@@ -4,6 +4,7 @@
 //! nome da variável editável (duplo clique), desfazer e refazer. O comportamento fica em
 //! [`crate::grade`]; aqui só o desenho e as teclas. Também a lista das planilhas da unidade.
 
+use crate::texto::{fx, tx, vx};
 use eframe::egui::{self, Align2, Color32, FontId, Key, Pos2, Rect, Sense, Stroke, Vec2};
 
 use crate::app::{App, Dialogo};
@@ -19,9 +20,9 @@ const LARANJA: Color32 = Color32::from_rgb(230, 160, 40);
 
 /// As planilhas gravadas na unidade.
 pub fn lista(app: &mut App, ui: &mut egui::Ui) {
-    ui.heading("Planilhas da unidade");
+    ui.heading(tx("ui-planilha-planilhas_da_unidade"));
     if app.lista.is_empty() {
-        ui.label("Nenhuma planilha ainda. Use Arquivo › Nova planilha ou Importar CSV ou xlsx.");
+        ui.label(tx("ui-planilha-nenhuma_planilha_ainda_use_arquivo"));
     }
     let mut abrir = None;
     egui::Grid::new("lista_planilhas")
@@ -30,19 +31,19 @@ pub fn lista(app: &mut App, ui: &mut egui::Ui) {
         .show(ui, |ui| {
             for (id, nome) in &app.lista {
                 ui.label(nome);
-                if ui.button("Abrir").clicked() {
+                if ui.button(tx("ui-planilha-abrir")).clicked() {
                     abrir = Some(id.clone());
                 }
                 ui.end_row();
             }
         });
     ui.horizontal(|ui| {
-        if ui.button("Nova planilha").clicked() {
+        if ui.button(tx("ui-planilha-nova_planilha")).clicked() {
             app.dialogo = Some(Dialogo::NovaPlanilha {
                 nome: String::new(),
             });
         }
-        if ui.button("Importar CSV ou xlsx").clicked() {
+        if ui.button(tx("ui-planilha-importar_csv_ou_xlsx")).clicked() {
             app.dialogo = Some(Dialogo::Importar {
                 caminho: String::new(),
                 abas: Vec::new(),
@@ -138,11 +139,8 @@ enum Pedido {
 pub fn planilha(app: &mut App, ui: &mut egui::Ui) {
     if app.sessao.unidade.is_none() {
         ui.horizontal_wrapped(|ui| {
-            ui.colored_label(
-                LARANJA,
-                "Nenhuma unidade aberta: abra ou crie uma para gravar a planilha e analisar.",
-            );
-            if ui.button("Ir para Unidade").clicked() {
+            ui.colored_label(LARANJA, tx("ui-planilha-nenhuma_unidade_aberta_abra_ou"));
+            if ui.button(tx("ui-planilha-ir_para_unidade")).clicked() {
                 app.tela = crate::app::Tela::Unidade;
             }
         });
@@ -161,33 +159,42 @@ pub fn planilha(app: &mut App, ui: &mut egui::Ui) {
 
 fn barra(app: &mut App, ui: &mut egui::Ui) {
     ui.horizontal_wrapped(|ui| {
-        ui.label("Nome:");
+        ui.label(tx("ui-planilha-nome"));
         if ui
             .add(egui::TextEdit::singleline(&mut app.planilha.nome).desired_width(220.0))
             .changed()
         {
             app.alterada = true;
         }
-        if ui.button("Gravar").clicked() {
+        if ui.button(tx("ui-planilha-gravar")).clicked() {
             app.gravar_planilha();
         }
         if ui
-            .add_enabled(app.grade.pode_desfazer(), egui::Button::new("Desfazer"))
-            .on_hover_text("Ctrl+Z")
+            .add_enabled(
+                app.grade.pode_desfazer(),
+                egui::Button::new(tx("ui-planilha-desfazer")),
+            )
+            .on_hover_text(tx("ui-planilha-ctrl_z"))
             .clicked()
             && app.grade.desfazer(&mut app.planilha)
         {
             app.alterada = true;
         }
         if ui
-            .add_enabled(app.grade.pode_refazer(), egui::Button::new("Refazer"))
-            .on_hover_text("Ctrl+Y")
+            .add_enabled(
+                app.grade.pode_refazer(),
+                egui::Button::new(tx("ui-planilha-refazer")),
+            )
+            .on_hover_text(tx("ui-planilha-ctrl_y"))
             .clicked()
             && app.grade.refazer(&mut app.planilha)
         {
             app.alterada = true;
         }
-        ui.weak(format!("Origem: {}", app.planilha.origem.texto()));
+        ui.weak(fx(
+            "ui-planilha-origem",
+            &[("texto", vx(&app.planilha.origem.texto()))],
+        ));
     });
 }
 
@@ -215,31 +222,40 @@ fn rodape(app: &App, ui: &mut egui::Ui) {
         invalidas = col.celulas.iter().filter(|t| invalida(col.tipo, t)).count();
     }
     ui.horizontal(|ui| {
-        ui.weak(format!(
-            "{} linha {}",
-            nome_coluna(p, g.cursor.col),
-            g.cursor.lin + 1
+        ui.weak(fx(
+            "ui-planilha-linha",
+            &[
+                ("col", vx(&nome_coluna(p, g.cursor.col))),
+                ("lin", vx(&(g.cursor.lin + 1))),
+            ],
         ));
         if a.celulas() > 1 {
-            ui.weak(format!(
-                "· seleção {} × {}",
-                a.lin1 - a.lin0 + 1,
-                a.col1 - a.col0 + 1
+            ui.weak(fx(
+                "ui-planilha-selecao",
+                &[
+                    ("lin0", vx(&(a.lin1 - a.lin0 + 1))),
+                    ("col0", vx(&(a.col1 - a.col0 + 1))),
+                ],
             ));
         }
         if !xs.is_empty() {
             let soma: f64 = xs.iter().sum();
-            ui.weak(format!(
-                "· n {} · soma {} · média {}",
-                xs.len(),
-                fmt(soma),
-                fmt(soma / xs.len() as f64)
+            ui.weak(fx(
+                "ui-planilha-n_soma_media",
+                &[
+                    ("xs", vx(&xs.len())),
+                    ("soma", vx(&fmt(soma))),
+                    ("xs2", vx(&(fmt(soma / xs.len() as f64)))),
+                ],
             ));
         }
         if invalidas > 0 {
             ui.colored_label(
                 VERMELHO,
-                format!("· {invalidas} célula(s) desta coluna em vermelho não combinam com o tipo e ficam de fora das contas"),
+                fx(
+                    "ui-planilha-celula_s_desta_coluna_em",
+                    &[("invalidas", vx(&invalidas))],
+                ),
             );
         }
     });
@@ -475,60 +491,72 @@ fn menu_contexto(app: &mut App, ui: &mut egui::Ui, pedidos: &mut Vec<Pedido>) ->
     let existe = col < app.planilha.colunas.len();
     let mut mudou = false;
     let mut agiu = false;
-    if ui.button("Copiar  (Ctrl+C)").clicked() {
+    if ui.button(tx("ui-planilha-copiar_ctrl_c")).clicked() {
         pedidos.push(Pedido::Copiar(app.grade.copiar(&app.planilha)));
         agiu = true;
         ui.close();
     }
-    if ui.button("Recortar  (Ctrl+X)").clicked() {
+    if ui.button(tx("ui-planilha-recortar_ctrl_x")).clicked() {
         pedidos.push(Pedido::Copiar(app.grade.copiar(&app.planilha)));
         mudou |= app.grade.apagar(&mut app.planilha);
         agiu = true;
         ui.close();
     }
-    if ui.button("Colar  (Ctrl+V)").clicked() {
+    if ui.button(tx("ui-planilha-colar_ctrl_v")).clicked() {
         app.grade.colar_pendente = true;
         agiu = true;
         ui.ctx()
             .send_viewport_cmd(egui::ViewportCommand::RequestPaste);
         ui.close();
     }
-    if ui.button("Apagar  (Delete)").clicked() {
+    if ui.button(tx("ui-planilha-apagar_delete")).clicked() {
         mudou |= app.grade.apagar(&mut app.planilha);
         agiu = true;
         ui.close();
     }
     ui.separator();
-    if ui.button("Inserir linha acima").clicked() {
+    if ui.button(tx("ui-planilha-inserir_linha_acima")).clicked() {
         let lin = app.grade.selecao().lin0;
         mudou |= app.grade.inserir_linha(&mut app.planilha, lin);
         agiu = true;
         ui.close();
     }
-    if ui.button("Remover linhas da seleção").clicked() {
+    if ui
+        .button(tx("ui-planilha-remover_linhas_da_selecao"))
+        .clicked()
+    {
         mudou |= app.grade.remover_linhas(&mut app.planilha);
         agiu = true;
         ui.close();
     }
-    if ui.button("Inserir coluna à esquerda").clicked() {
+    if ui
+        .button(tx("ui-planilha-inserir_coluna_a_esquerda"))
+        .clicked()
+    {
         let c = app.grade.selecao().col0;
         mudou |= app.grade.inserir_coluna(&mut app.planilha, c);
         agiu = true;
         ui.close();
     }
-    if ui.button("Remover colunas da seleção").clicked() {
+    if ui
+        .button(tx("ui-planilha-remover_colunas_da_selecao"))
+        .clicked()
+    {
         mudou |= app.grade.remover_colunas(&mut app.planilha);
         agiu = true;
         ui.close();
     }
     ui.separator();
-    if ui.button("Renomear coluna…").clicked() {
+    if ui.button(tx("ui-planilha-renomear_coluna")).clicked() {
         app.grade.cabecalho = Some((col, nome_coluna(&app.planilha, col)));
         ui.close();
     }
     ui.add_enabled_ui(existe, |ui| {
-        ui.menu_button("Tipo da coluna", |ui| {
-            if ui.button("Automático (pelos valores)").clicked() {
+        ui.menu_button(tx("ui-planilha-tipo_da_coluna"), |ui| {
+            if ui
+                .button(tx("ui-planilha-automatico_pelos_valores"))
+                .clicked()
+            {
                 app.grade.tipo_automatico(&mut app.planilha, col);
                 mudou = true;
                 ui.close();
@@ -541,12 +569,12 @@ fn menu_contexto(app: &mut App, ui: &mut egui::Ui, pedidos: &mut Vec<Pedido>) ->
                 }
             }
         });
-        if ui.button("Ordenar crescente").clicked() {
+        if ui.button(tx("ui-planilha-ordenar_crescente")).clicked() {
             pedidos.push(Pedido::Ordenar(col, true));
             agiu = true;
             ui.close();
         }
-        if ui.button("Ordenar decrescente").clicked() {
+        if ui.button(tx("ui-planilha-ordenar_decrescente")).clicked() {
             pedidos.push(Pedido::Ordenar(col, false));
             agiu = true;
             ui.close();
@@ -660,7 +688,7 @@ fn desenhar(app: &App, ui: &egui::Ui, geo: &Geometria, nl: usize, nc: usize) {
                     texto,
                 );
                 let tipo = if col.tipo_fixo {
-                    format!("{} (fixo)", col.tipo.nome())
+                    fx("ui-planilha-fixo", &[("nome", vx(&col.tipo.nome()))])
                 } else {
                     col.tipo.nome().to_string()
                 };

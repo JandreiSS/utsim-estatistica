@@ -1,6 +1,7 @@
 //! A janela: menus, telas (unidade, planilha, resultado, histórico) e as ações, que também
 //! servem aos testes sem janela.
 
+use crate::texto::{fx, tx, vx};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -154,11 +155,21 @@ pub fn arquivo_config() -> Option<PathBuf> {
 
 impl App {
     pub fn new(config: Option<PathBuf>) -> App {
+        let sessao = Sessao::nova(config);
+        // A língua guardada; sem ela, a de agora (a do sistema, posta pelo `main`).
+        if let Some(i) = sessao
+            .config
+            .idioma
+            .as_deref()
+            .and_then(utsim_idiomas::Idioma::de_codigo)
+        {
+            utsim_idiomas::definir(i);
+        }
         App {
-            sessao: Sessao::nova(config),
+            sessao,
             tela: Tela::Unidade,
             inicial: TelaInicial::default(),
-            planilha: Planilha::nova("Planilha 1", 30),
+            planilha: Planilha::nova(tx("app-planilha_1"), 30),
             alterada: false,
             lista: Vec::new(),
             dialogo: None,
@@ -208,7 +219,7 @@ impl App {
 
     pub fn nova_planilha(&mut self, nome: &str) {
         let nome = if nome.trim().is_empty() {
-            format!("Planilha {}", self.lista.len() + 1)
+            fx("app-planilha", &[("lista", vx(&(self.lista.len() + 1)))])
         } else {
             nome.trim().to_string()
         };
@@ -217,8 +228,10 @@ impl App {
         self.coluna_sel = None;
         self.grade = crate::grade::Grade::default();
         self.tela = Tela::Planilha;
-        self.sessao
-            .avisar(format!("Planilha '{nome}' criada (ainda não gravada)."));
+        self.sessao.avisar(fx(
+            "app-planilha_criada_ainda_nao_gravada",
+            &[("nome", vx(&nome))],
+        ));
     }
 
     /// Abre como planilha nova (ainda não gravada) o plano de um experimento.
@@ -233,9 +246,9 @@ impl App {
                 self.coluna_sel = None;
                 self.grade = crate::grade::Grade::default();
                 self.tela = Tela::Planilha;
-                self.sessao.avisar(format!(
-                    "Plano criado com {n} corridas, em ordem de execução (ainda não gravado). Rode cada linha, preencha a coluna {} e use o menu DOE (Analisar superfície de resposta ou Otimizar respostas).",
-                    resposta
+                self.sessao.avisar(fx(
+                    "app-plano_criado_com_corridas_em",
+                    &[("n", vx(&n)), ("resposta", vx(&resposta))],
                 ));
                 true
             }
@@ -249,7 +262,7 @@ impl App {
     /// Grava a planilha aberta na unidade.
     pub fn gravar_planilha(&mut self) -> bool {
         let Some(u) = self.sessao.unidade.as_ref() else {
-            self.sessao.falhar("Abra uma unidade para gravar.");
+            self.sessao.falhar(tx("app-abra_uma_unidade_para_gravar"));
             return false;
         };
         let mut p = self.planilha.clone();
@@ -258,8 +271,10 @@ impl App {
             Ok(_) => {
                 self.planilha.id = p.id;
                 self.alterada = false;
-                self.sessao
-                    .avisar(format!("Planilha '{}' gravada.", self.planilha.nome));
+                self.sessao.avisar(fx(
+                    "app-planilha_gravada",
+                    &[("nome", vx(&self.planilha.nome))],
+                ));
                 self.recarregar_lista();
                 true
             }
@@ -278,7 +293,8 @@ impl App {
             Ok(mut p) => {
                 let extra = 20usize.saturating_sub(p.linhas());
                 p.adicionar_linhas(extra.max(5));
-                self.sessao.avisar(format!("Planilha '{}' aberta.", p.nome));
+                self.sessao
+                    .avisar(fx("app-planilha_aberta", &[("nome", vx(&p.nome))]));
                 self.planilha = p;
                 self.alterada = false;
                 self.coluna_sel = None;
@@ -306,9 +322,13 @@ impl App {
                 self.tela = Tela::Planilha;
                 let ok = self.gravar_planilha();
                 if ok {
-                    self.sessao.avisar(format!(
-                        "Importadas {l} linhas e {c} colunas de {}.",
-                        caminho.display()
+                    self.sessao.avisar(fx(
+                        "app-importadas_linhas_e_colunas_de",
+                        &[
+                            ("l", vx(&l)),
+                            ("c", vx(&c)),
+                            ("caminho", vx(&caminho.display())),
+                        ],
                     ));
                 }
                 ok
@@ -345,9 +365,9 @@ impl App {
                 self.coluna_sel = None;
                 self.grade = crate::grade::Grade::default();
                 self.tela = Tela::Planilha;
-                self.sessao.avisar(format!(
-                    "{} aberto. Abra ou crie uma unidade (tela Início) para gravar e analisar.",
-                    caminho.display()
+                self.sessao.avisar(fx(
+                    "app-aberto_abra_ou_crie_uma",
+                    &[("caminho", vx(&caminho.display()))],
                 ));
                 true
             }
@@ -361,14 +381,14 @@ impl App {
     /// Grava a planilha aberta em `estatistica/exportados/<nome>.xlsx` da unidade.
     pub fn exportar_xlsx(&mut self) -> Option<PathBuf> {
         let Some(raiz) = self.sessao.unidade.as_ref().map(|u| u.raiz().to_path_buf()) else {
-            self.sessao.falhar("Abra uma unidade para exportar.");
+            self.sessao.falhar(tx("app-abra_uma_unidade_para_exportar"));
             return None;
         };
         let hoje = utsim_posto_ui::util::hoje();
         match crate::exportar::gravar(&raiz, &self.planilha, &hoje) {
             Ok(c) => {
                 self.sessao
-                    .avisar(format!("Planilha exportada em {}.", c.display()));
+                    .avisar(fx("app-planilha_exportada_em", &[("c", vx(&c.display()))]));
                 self.gravados = vec![c.clone()];
                 Some(c)
             }
@@ -394,9 +414,13 @@ impl App {
                 self.tela = Tela::Planilha;
                 let ok = self.gravar_planilha();
                 if ok {
-                    self.sessao.avisar(format!(
-                        "Simulação de {} aberta: {l} linhas e {c} colunas.",
-                        caminho.display()
+                    self.sessao.avisar(fx(
+                        "app-simulacao_de_aberta_linhas_e",
+                        &[
+                            ("caminho", vx(&caminho.display())),
+                            ("l", vx(&l)),
+                            ("c", vx(&c)),
+                        ],
                     ));
                 }
                 ok
@@ -416,7 +440,7 @@ impl App {
         leitura: crate::simulacao::Leitura,
     ) -> bool {
         if self.sessao.unidade.is_none() {
-            self.sessao.falhar("Abra uma unidade antes de simular.");
+            self.sessao.falhar(tx("app-abra_uma_unidade_antes_de"));
             return false;
         }
         let r = crate::simulacao::abrir(caminho, reps, leitura);
@@ -431,7 +455,7 @@ impl App {
         leitura: crate::simulacao::Leitura,
     ) {
         if self.simulando.is_some() {
-            self.sessao.falhar("Já há uma simulação rodando.");
+            self.sessao.falhar(tx("app-ja_ha_uma_simulacao_rodando"));
             return;
         }
         let (tx, rx) = std::sync::mpsc::channel();
@@ -440,7 +464,7 @@ impl App {
             let _ = tx.send(crate::simulacao::abrir(&c, reps, leitura));
         });
         self.sessao
-            .avisar(format!("Simulando {}…", caminho.display()));
+            .avisar(fx("app-simulando", &[("caminho", vx(&caminho.display()))]));
         self.simulando = Some((caminho, rx));
     }
 
@@ -472,36 +496,41 @@ impl App {
                     chegaram += 1;
                     if let Err(e) = crate::qualidade::arquivar(&p) {
                         self.sessao
-                            .falhar(format!("Resposta lida, mas não arquivada: {e}"));
+                            .falhar(fx("app-resposta_lida_mas_nao_arquivada", &[("e", vx(&e))]));
                     }
                     let nome = p.ferramenta.clone().unwrap_or_else(|| "estudo".into());
                     match r.estado {
                         utsim_troca::Estado::Concluido => {
                             let resultado = crate::qualidade::resultado_da_resposta(&r);
-                            self.sessao.avisar(format!(
-                                "O UTSim Qualidade respondeu: {}.",
-                                resultado.conclusao
+                            self.sessao.avisar(fx(
+                                "app-o_utsim_qualidade_respondeu",
+                                &[("conclusao", vx(&resultado.conclusao))],
                             ));
                             self.dialogo = Some(Dialogo::RespostaQualidade {
-                                titulo: format!("Resposta do UTSim Qualidade ({nome})"),
+                                titulo: fx(
+                                    "app-resposta_do_utsim_qualidade",
+                                    &[("nome", vx(&nome))],
+                                ),
                                 resultado,
                             });
                         }
-                        utsim_troca::Estado::Cancelado => self.sessao.avisar(
-                            "O estudo foi fechado no UTSim Qualidade sem resultado (cancelado).",
-                        ),
-                        _ => self.sessao.falhar(format!(
-                            "O UTSim Qualidade não concluiu o estudo: {}",
-                            r.mensagem.as_deref().unwrap_or("sem mensagem")
+                        utsim_troca::Estado::Cancelado => {
+                            self.sessao.avisar(tx("app-o_estudo_foi_fechado_no"))
+                        }
+                        _ => self.sessao.falhar(fx(
+                            "app-o_utsim_qualidade_nao_concluiu",
+                            &[(
+                                "mensagem",
+                                vx(&r.mensagem.as_deref().unwrap_or("sem mensagem")),
+                            )],
                         )),
                     }
                 }
                 Err(e) => {
                     chegaram += 1;
                     let _ = crate::qualidade::arquivar(&p);
-                    self.sessao.falhar(format!(
-                        "A resposta do UTSim Qualidade não pôde ser lida: {e}"
-                    ));
+                    self.sessao
+                        .falhar(fx("app-a_resposta_do_utsim_qualidade", &[("e", vx(&e))]));
                 }
             }
         }
@@ -558,7 +587,8 @@ impl App {
                 ctx.request_repaint_after(std::time::Duration::from_millis(200));
             }
             Err(TryRecvError::Disconnected) => {
-                self.sessao.falhar("A simulação parou sem resultado.");
+                self.sessao
+                    .falhar(tx("app-a_simulacao_parou_sem_resultado"));
             }
         }
     }
@@ -577,9 +607,9 @@ impl App {
             Ok(m) => {
                 match m.aviso_trava() {
                     Some(a) => self.sessao.falhar(a),
-                    None => self.sessao.avisar(format!(
-                        "Modelo '{}' aberto para edição (trava tomada).",
-                        m.nome()
+                    None => self.sessao.avisar(fx(
+                        "app-modelo_aberto_para_edicao_trava",
+                        &[("nome", vx(&m.nome()))],
                     )),
                 }
                 self.modelo = Some(m);
@@ -601,25 +631,21 @@ impl App {
             .and_then(|a| a.resultado.proposta.clone())
         else {
             self.sessao
-                .falhar("Este resultado não propõe mudança no modelo.");
+                .falhar(tx("app-este_resultado_nao_propoe_mudanca"));
             return false;
         };
         let Some(m) = self.modelo.as_mut() else {
-            self.sessao.falhar("Abra o modelo antes de aplicar.");
+            self.sessao.falhar(tx("app-abra_o_modelo_antes_de"));
             return false;
         };
         let r = match (&prop, campo) {
             (Proposta::Dist { ron, .. }, Some(c)) => m.aplicar_dist(c, ron),
-            (Proposta::Dist { .. }, None) => {
-                Err("escolha o campo que recebe a distribuição".to_string())
-            }
+            (Proposta::Dist { .. }, None) => Err(tx("app-escolha_o_campo_que_recebe").to_string()),
             (Proposta::Replicacoes(n), _) => m.aplicar_replicacoes(*n),
         };
         match r {
             Ok(()) => {
-                self.sessao.avisar(
-                    "Aplicado ao modelo, ainda não gravado: confira e grave na tela Modelo.",
-                );
+                self.sessao.avisar(tx("app-aplicado_ao_modelo_ainda_nao"));
                 self.tela = Tela::Modelo;
                 true
             }
@@ -633,7 +659,7 @@ impl App {
     pub fn desfazer_modelo(&mut self) -> bool {
         let ok = self.modelo.as_mut().is_some_and(ModeloAberto::desfazer);
         if ok {
-            self.sessao.avisar("Último passo desfeito.");
+            self.sessao.avisar(tx("app-ultimo_passo_desfeito"));
         }
         ok
     }
@@ -644,7 +670,10 @@ impl App {
         };
         match m.gravar() {
             Ok(()) => {
-                let msg = format!("Modelo gravado em {}.", m.arquivo().display());
+                let msg = fx(
+                    "app-modelo_gravado_em",
+                    &[("arquivo", vx(&m.arquivo().display()))],
+                );
                 self.sessao.avisar(msg);
                 true
             }
@@ -658,7 +687,7 @@ impl App {
     /// Fecha o modelo e solta a trava.
     pub fn fechar_modelo(&mut self) {
         if self.modelo.take().is_some() {
-            self.sessao.avisar("Modelo fechado; a trava foi solta.");
+            self.sessao.avisar(tx("app-modelo_fechado_a_trava_foi"));
         }
         if self.tela == Tela::Modelo {
             self.tela = Tela::Resultado;
@@ -670,7 +699,7 @@ impl App {
     /// Roda a análise sobre a planilha aberta, grava no histórico e mostra o resultado.
     pub fn executar(&mut self, pedido: &Pedido) -> bool {
         if self.sessao.unidade.is_none() {
-            self.sessao.falhar("Abra uma unidade antes de analisar.");
+            self.sessao.falhar(tx("app-abra_uma_unidade_antes_de-2"));
             return false;
         }
         // O histórico cita a planilha gravada.
@@ -697,9 +726,9 @@ impl App {
             }
         }
         self.sessao.mudou();
-        self.sessao.avisar(format!(
-            "{} feita e guardada no histórico.",
-            pedido.tipo.titulo()
+        self.sessao.avisar(fx(
+            "app-feita_e_guardada_no_historico",
+            &[("titulo", vx(&pedido.tipo.titulo()))],
         ));
         self.atual = Some(Atual {
             registro: reg,
@@ -716,18 +745,17 @@ impl App {
             return false;
         };
         let Some(reg) = projeto::historico(u).into_iter().find(|r| r.id == id) else {
-            self.sessao.falhar("análise não encontrada no histórico");
+            self.sessao
+                .falhar(tx("app-analise_nao_encontrada_no_historico"));
             return false;
         };
         match projeto::rodar_de_novo(u, &reg) {
             Ok(x) => {
-                let aviso = x.mudou.then(|| {
-                    "Os dados da planilha mudaram desde a análise original: os números abaixo são \
-                     os de agora."
-                        .to_string()
-                });
+                let aviso = x
+                    .mudou
+                    .then(|| tx("app-os_dados_da_planilha_mudaram").to_string());
                 self.sessao
-                    .avisar(format!("'{}' rodada de novo.", reg.titulo));
+                    .avisar(fx("app-rodada_de_novo", &[("titulo", vx(&reg.titulo))]));
                 self.atual = Some(Atual {
                     registro: reg,
                     resultado: x.resultado,
@@ -746,7 +774,8 @@ impl App {
     pub fn remover_do_historico(&mut self, id: &str) {
         if let Some(u) = self.sessao.unidade.as_mut() {
             let r = projeto::remover(u, id);
-            self.sessao.resultado(r, "Análise tirada do histórico.");
+            self.sessao
+                .resultado(r, tx("app-analise_tirada_do_historico"));
             self.marcadas.remove(id);
         }
     }
@@ -787,7 +816,7 @@ impl App {
             .collect();
         if regs.is_empty() {
             self.sessao
-                .falhar("Marque no histórico as análises do relatório.");
+                .falhar(tx("app-marque_no_historico_as_analises"));
             return None;
         }
         let mut res = Vec::new();
@@ -809,7 +838,7 @@ impl App {
             })
             .collect();
         let titulo = if titulo.trim().is_empty() {
-            "Relatório de análises".to_string()
+            tx("app-relatorio_de_analises").to_string()
         } else {
             titulo.trim().to_string()
         };
@@ -826,10 +855,9 @@ impl App {
     ) -> Option<(PathBuf, PathBuf)> {
         match r {
             Ok((h, p)) => {
-                self.sessao.avisar(format!(
-                    "Relatório gravado: {} e {}",
-                    h.display(),
-                    p.display()
+                self.sessao.avisar(fx(
+                    "app-relatorio_gravado_e",
+                    &[("h", vx(&h.display())), ("p", vx(&p.display()))],
                 ));
                 self.gravados = vec![h.clone(), p.clone()];
                 Some((h, p))
@@ -877,14 +905,14 @@ impl App {
                     Ok(())
                 });
                 let msg = match aberto {
-                    Ok(()) => format!(
-                        "CSV gravado em {}; o UTSim Qualidade foi aberto com o pedido de {}. \
-                         Os indicadores voltam para cá quando você fechar o Qualidade (ou na \
-                         próxima vez que abrir esta unidade).",
-                        c.display(),
-                        f.nome()
+                    Ok(()) => fx(
+                        "app-csv_gravado_em_o_utsim",
+                        &[("c", vx(&c.display())), ("nome", vx(&f.nome()))],
                     ),
-                    Err(e) => format!("CSV gravado em {}. {e}.", c.display()),
+                    Err(e) => fx(
+                        "app-csv_gravado_em",
+                        &[("c", vx(&c.display())), ("e", vx(&e))],
+                    ),
                 };
                 self.sessao.avisar(msg);
                 self.gravados = vec![c.clone()];
@@ -902,32 +930,32 @@ impl App {
     fn menus(&mut self, ui: &mut egui::Ui) {
         let aberta = self.sessao.unidade.is_some();
         egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button("Arquivo", |ui| {
-                if ui.button("Início (unidade)…").clicked() {
+            ui.menu_button(tx("app-arquivo"), |ui| {
+                if ui.button(tx("app-inicio_unidade")).clicked() {
                     self.tela = Tela::Unidade;
                 }
                 ui.add_enabled_ui(aberta, |ui| {
-                    if ui.button("Nova planilha…").clicked() {
+                    if ui.button(tx("app-nova_planilha")).clicked() {
                         self.dialogo = Some(Dialogo::NovaPlanilha {
                             nome: String::new(),
                         });
                     }
-                    if ui.button("Importar CSV ou xlsx…").clicked() {
+                    if ui.button(tx("app-importar_csv_ou_xlsx")).clicked() {
                         self.dialogo = Some(Dialogo::Importar {
                             caminho: String::new(),
                             abas: Vec::new(),
                             aba: 0,
                         });
                     }
-                    if ui.button("Gravar planilha").clicked() {
+                    if ui.button(tx("app-gravar_planilha")).clicked() {
                         self.gravar_planilha();
                     }
-                    if ui.button("Exportar planilha em xlsx").clicked() {
+                    if ui.button(tx("app-exportar_planilha_em_xlsx")).clicked() {
                         self.exportar_xlsx();
                     }
-                    ui.menu_button("Abrir planilha", |ui| {
+                    ui.menu_button(tx("app-abrir_planilha"), |ui| {
                         if self.lista.is_empty() {
-                            ui.weak("Nenhuma planilha gravada.");
+                            ui.weak(tx("app-nenhuma_planilha_gravada"));
                         }
                         for (id, nome) in self.lista.clone() {
                             if ui.button(&nome).clicked() {
@@ -937,62 +965,62 @@ impl App {
                     });
                 });
                 ui.separator();
-                if ui.button("Sair").clicked() {
+                if ui.button(tx("app-sair")).clicked() {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             });
             ui.add_enabled_ui(aberta, |ui| {
-                ui.menu_button("Dados", |ui| {
+                ui.menu_button(tx("app-dados"), |ui| {
                     let n = self.planilha.colunas.len();
-                    if ui.button("Nova coluna…").clicked() {
+                    if ui.button(tx("app-nova_coluna")).clicked() {
                         self.dialogo = Some(Dialogo::NovaColuna {
                             nome: self.planilha.nome_livre(&format!("C{}", n + 1)),
                         });
                     }
-                    if ui.button("Acrescentar 10 linhas").clicked() {
+                    if ui.button(tx("app-acrescentar_10_linhas")).clicked() {
                         self.planilha.adicionar_linhas(10);
                     }
                     ui.separator();
-                    if ui.button("Empilhar colunas…").clicked() {
+                    if ui.button(tx("app-empilhar_colunas")).clicked() {
                         self.dialogo = Some(Dialogo::Empilhar {
                             marcadas: vec![false; n],
-                            nome: "Empilhado".into(),
+                            nome: tx("app-empilhado").into(),
                         });
                     }
-                    if ui.button("Desempilhar…").clicked() {
+                    if ui.button(tx("app-desempilhar")).clicked() {
                         self.dialogo = Some(Dialogo::Desempilhar {
                             valor: 0,
                             grupo: n.saturating_sub(1),
                         });
                     }
-                    if ui.button("Codificar…").clicked() {
+                    if ui.button(tx("app-codificar")).clicked() {
                         self.dialogo = Some(Dialogo::Codificar {
                             col: self.coluna_sel.unwrap_or(0),
                             codigos: String::new(),
                             nome: String::new(),
                         });
                     }
-                    if ui.button("Subconjunto…").clicked() {
+                    if ui.button(tx("app-subconjunto")).clicked() {
                         self.dialogo = Some(Dialogo::Subconjunto {
                             col: self.coluna_sel.unwrap_or(0),
                             op: Operador::Igual,
                             valor: String::new(),
                         });
                     }
-                    if ui.button("Ordenar…").clicked() {
+                    if ui.button(tx("app-ordenar")).clicked() {
                         self.dialogo = Some(Dialogo::Ordenar {
                             col: self.coluna_sel.unwrap_or(0),
                             crescente: true,
                         });
                     }
-                    if ui.button("Calculadora…").clicked() {
+                    if ui.button(tx("app-calculadora")).clicked() {
                         self.dialogo = Some(Dialogo::Calculadora {
                             expressao: String::new(),
-                            nome: self.planilha.nome_livre("Calculada"),
+                            nome: self.planilha.nome_livre(tx("app-calculada")),
                         });
                     }
                 });
-                ui.menu_button("Estatística", |ui| {
+                ui.menu_button(tx("app-estatistica"), |ui| {
                     for g in [
                         Grupo::Basica,
                         Grupo::Anova,
@@ -1011,11 +1039,11 @@ impl App {
                         });
                     }
                 });
-                ui.menu_button("Simulação", |ui| {
+                ui.menu_button(tx("app-simulacao"), |ui| {
                     if ui
                         .add_enabled(
                             self.simulando.is_none(),
-                            egui::Button::new("Abrir replicações ou experimento do UTSim…"),
+                            egui::Button::new(tx("app-abrir_replicacoes_ou_experimento_do")),
                         )
                         .clicked()
                     {
@@ -1032,7 +1060,7 @@ impl App {
                         }
                     }
                     ui.separator();
-                    if ui.button("Abrir modelo para gravar…").clicked() {
+                    if ui.button(tx("app-abrir_modelo_para_gravar")).clicked() {
                         self.dialogo = Some(Dialogo::AbrirModelo {
                             caminho: self
                                 .modelo_sugerido()
@@ -1041,14 +1069,17 @@ impl App {
                         });
                     }
                     if ui
-                        .add_enabled(self.modelo.is_some(), egui::Button::new("Modelo aberto"))
+                        .add_enabled(
+                            self.modelo.is_some(),
+                            egui::Button::new(tx("app-modelo_aberto")),
+                        )
                         .clicked()
                     {
                         self.tela = Tela::Modelo;
                     }
                 });
-                ui.menu_button("DOE", |ui| {
-                    if ui.button("Criar plano…").clicked() {
+                ui.menu_button(tx("app-doe"), |ui| {
+                    if ui.button(tx("app-criar_plano")).clicked() {
                         self.dialogo = Some(Dialogo::DoeCriar(crate::doe::Criar::default()));
                     }
                     ui.separator();
@@ -1058,7 +1089,7 @@ impl App {
                         }
                     }
                 });
-                ui.menu_button("Gráficos", |ui| {
+                ui.menu_button(tx("app-graficos"), |ui| {
                     for t in Tipo::TODOS
                         .into_iter()
                         .filter(|t| t.grupo() == Grupo::Graficos)
@@ -1068,8 +1099,8 @@ impl App {
                         }
                     }
                 });
-                ui.menu_button("Qualidade", |ui| {
-                    ui.weak("Abrem no UTSim Qualidade");
+                ui.menu_button(tx("app-qualidade"), |ui| {
+                    ui.weak(tx("app-abrem_no_utsim_qualidade"));
                     for f in Ferramenta::TODAS {
                         if ui.button(format!("{} ↗", f.nome())).clicked() {
                             let mut m = vec![false; self.planilha.colunas.len()];
@@ -1083,20 +1114,20 @@ impl App {
                         }
                     }
                 });
-                ui.menu_button("Relatórios", |ui| {
+                ui.menu_button(tx("app-relatorios"), |ui| {
                     if ui
                         .add_enabled(
                             self.atual.is_some(),
-                            egui::Button::new("Relatório desta análise (HTML e PDF)"),
+                            egui::Button::new(tx("app-relatorio_desta_analise_html_e")),
                         )
                         .clicked()
                     {
                         self.relatorio_atual();
                     }
-                    if ui.button("Relatório consolidado…").clicked() {
+                    if ui.button(tx("app-relatorio_consolidado")).clicked() {
                         self.tela = Tela::Historico;
                         self.dialogo = Some(Dialogo::Consolidado {
-                            titulo: "Relatório de análises".into(),
+                            titulo: tx("app-relatorio_de_analises").into(),
                         });
                     }
                 });
@@ -1109,50 +1140,64 @@ impl App {
     fn navegacao(&mut self, ui: &mut egui::Ui) {
         use utsim_ui_tema::navegacao::{Barra, Grupo, Item};
         let sem = self.sessao.unidade.is_none();
-        let motivo = "Abra uma unidade no Início.";
+        let motivo = tx("app-abra_uma_unidade_no_inicio");
         let marca = |alterado: bool, t: String| if alterado { format!("{t} •") } else { t };
-        let planilha = marca(self.alterada, format!("Planilha: {}", self.planilha.nome));
+        let planilha = marca(
+            self.alterada,
+            fx("app-planilha-2", &[("nome", vx(&self.planilha.nome))]),
+        );
         let modelo = self
             .modelo
             .as_ref()
-            .map(|m| marca(m.pendente(), format!("Modelo: {}", m.nome())));
+            .map(|m| marca(m.pendente(), fx("app-modelo", &[("nome", vx(&m.nome()))])));
         let mut grupos = vec![
             Grupo {
                 titulo: None,
-                itens: vec![Item::novo(Tela::Unidade, "Início")],
+                itens: vec![Item::novo(Tela::Unidade, tx("app-inicio"))],
             },
             Grupo {
-                titulo: Some("Dados"),
+                titulo: Some(tx("app-dados")),
                 itens: vec![
                     Item::novo(Tela::Planilha, planilha.as_str()).bloqueado_se(sem, motivo),
                 ],
             },
             Grupo {
-                titulo: Some("Análise"),
+                titulo: Some(tx("app-analise")),
                 itens: vec![
-                    Item::novo(Tela::Resultado, "Resultado").bloqueado_se(sem, motivo),
-                    Item::novo(Tela::Historico, "Histórico").bloqueado_se(sem, motivo),
+                    Item::novo(Tela::Resultado, tx("app-resultado")).bloqueado_se(sem, motivo),
+                    Item::novo(Tela::Historico, tx("app-historico")).bloqueado_se(sem, motivo),
                 ],
             },
         ];
         if let Some(m) = &modelo {
             grupos.push(Grupo {
-                titulo: Some("Modelo do UTSim"),
+                titulo: Some(tx("app-modelo_do_utsim")),
                 itens: vec![Item::novo(Tela::Modelo, m.as_str()).bloqueado_se(sem, motivo)],
             });
         }
         let linhas = match &self.sessao.unidade {
-            Some(_) => vec![self.nome_unidade(), format!("autor: {}", self.autor())],
-            None => vec!["Nenhuma unidade aberta".to_string()],
+            Some(_) => vec![
+                self.nome_unidade(),
+                fx("app-autor", &[("autor", vx(&self.autor()))]),
+            ],
+            None => vec![tx("app-nenhuma_unidade_aberta").to_string()],
         };
         Barra {
             nome: crate::TITULO,
-            cor: MARCA.cor,
-            icone: MARCA.icone,
+            cor: COR_APP,
+            icone: Some(crate::ICONE),
             linhas: &linhas,
             grupos: &grupos,
         }
         .mostrar(ui, &mut self.tela);
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+            let mut i = utsim_idiomas::atual();
+            if utsim_idiomas::seletor(ui, "idioma", &mut i) {
+                utsim_idiomas::definir(i);
+                self.sessao.config.idioma = Some(i.codigo().to_string());
+                self.sessao.gravar_config();
+            }
+        });
     }
 
     pub fn draw(&mut self, ui: &mut egui::Ui) {
@@ -1182,14 +1227,19 @@ impl App {
     }
 }
 
-/// O nome, a cor e o ícone do app na abertura (os mesmos do lançador).
-pub const MARCA: Marca = Marca {
-    nome: crate::TITULO,
-    subtitulo: "Análise estatística",
-    cor: egui::Color32::from_rgb(0x1F, 0xB5, 0xA3),
-    icone: Some(crate::ICONE),
-    modelo: "Abra um arquivo .ron para gravar nele o que a análise decidiu.",
-};
+/// A cor do app (a mesma do lançador).
+pub const COR_APP: egui::Color32 = egui::Color32::from_rgb(0x1F, 0xB5, 0xA3);
+
+/// O nome, a cor e o ícone do app na abertura (os mesmos do lançador), na língua de agora.
+pub fn marca_do_app() -> Marca {
+    Marca {
+        nome: crate::TITULO,
+        subtitulo: tx("app-analise_estatistica"),
+        cor: COR_APP,
+        icone: Some(crate::ICONE),
+        modelo: tx("app-abra_um_arquivo_ron_para"),
+    }
+}
 
 impl App {
     /// A abertura: a unidade, as ações do Estatística e as planilhas gravadas.
@@ -1199,35 +1249,35 @@ impl App {
             Acao::nova(
                 "nova_planilha",
                 Simbolo::Planilha,
-                "Nova planilha",
-                "Uma planilha vazia para digitar ou colar os dados.",
+                tx("app-nova_planilha-2"),
+                tx("app-uma_planilha_vazia_para_digitar"),
             ),
             Acao::nova(
                 "importar",
                 Simbolo::Importar,
-                "Importar dados",
-                "Traga um CSV ou uma planilha do Excel (.xlsx) do computador.",
+                tx("app-importar_dados"),
+                tx("app-traga_um_csv_ou_uma"),
             ),
             Acao::nova(
                 "simular",
                 Simbolo::Exemplo,
-                "Rodar um modelo do UTSim",
-                "Simule as replicações ou o experimento e analise os resultados.",
+                tx("app-rodar_um_modelo_do_utsim"),
+                tx("app-simule_as_replicacoes_ou_o"),
             )
-            .bloqueada_se(simulando, "Já há uma simulação rodando."),
+            .bloqueada_se(simulando, tx("app-ja_ha_uma_simulacao_rodando")),
         ];
         let saida = {
             let lista = self.lista.clone();
             let mut abrir = None;
             let s = self
                 .inicial
-                .ui_com(ui, &mut self.sessao, &MARCA, &extras, |ui| {
+                .ui_com(ui, &mut self.sessao, &marca_do_app(), &extras, |ui| {
                     if lista.is_empty() {
                         return;
                     }
                     ui.add_space(24.0);
                     ui.label(
-                        egui::RichText::new("PLANILHAS DESTA UNIDADE")
+                        egui::RichText::new(tx("app-planilhas_desta_unidade"))
                             .size(12.0)
                             .strong()
                             .color(ui.visuals().weak_text_color()),
@@ -1235,7 +1285,11 @@ impl App {
                     ui.add_space(6.0);
                     ui.horizontal_wrapped(|ui| {
                         for (id, nome) in &lista {
-                            if ui.button(nome).on_hover_text("Abrir a planilha").clicked() {
+                            if ui
+                                .button(nome)
+                                .on_hover_text(tx("app-abrir_a_planilha"))
+                                .clicked()
+                            {
                                 abrir = Some(id.clone());
                             }
                         }
@@ -1272,7 +1326,7 @@ impl App {
                     .unwrap_or_default();
                 if let Some(p) = arquivos::procurar(
                     arquivos::Tipo::Abrir,
-                    "Escolha o arquivo de dados",
+                    tx("app-escolha_o_arquivo_de_dados"),
                     &[arquivos::PLANILHA],
                     &inicio,
                 ) {
@@ -1294,7 +1348,7 @@ impl App {
             Some(Saida::Acao("simular")) => {
                 if let Some(p) = arquivos::procurar(
                     arquivos::Tipo::Abrir,
-                    "Escolha o modelo ou o experimento do UTSim",
+                    tx("app-escolha_o_modelo_ou_o"),
                     &[arquivos::RON],
                     "",
                 ) {

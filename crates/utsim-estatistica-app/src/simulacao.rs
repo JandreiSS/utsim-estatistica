@@ -14,6 +14,7 @@
 //!
 //! A origem fica "Simulado" com o caminho e o SHA-256 do arquivo do modelo.
 
+use crate::texto::{fx, vx};
 use std::path::{Path, PathBuf};
 
 use utsim_model::Model;
@@ -41,8 +42,12 @@ fn num(v: f64) -> String {
 fn ler(caminho: &Path) -> Result<(String, String), String> {
     let bytes = std::fs::read(caminho).map_err(|e| format!("{}: {e}", caminho.display()))?;
     let hash = sha256(&bytes);
-    let texto = String::from_utf8(bytes)
-        .map_err(|_| format!("{}: o arquivo não está em UTF-8", caminho.display()))?;
+    let texto = String::from_utf8(bytes).map_err(|_| {
+        fx(
+            "simulacao-o_arquivo_nao_esta_em",
+            &[("caminho", vx(&caminho.display()))],
+        )
+    })?;
     Ok((texto, hash))
 }
 
@@ -67,9 +72,9 @@ pub fn tipo_arquivo(caminho: &Path) -> Result<TipoArquivo, String> {
     } else if corpo.starts_with("Model") {
         Ok(TipoArquivo::Modelo)
     } else {
-        Err(format!(
-            "{}: não é um modelo nem um experimento do UTSim",
-            caminho.display()
+        Err(fx(
+            "simulacao-nao_e_um_modelo_nem",
+            &[("caminho", vx(&caminho.display()))],
         ))
     }
 }
@@ -94,13 +99,16 @@ pub fn replicacoes(caminho: &Path, reps: Option<u32>) -> Result<Planilha, String
         })
         .collect();
     let mut p = de_linhas(
-        &format!("{} (replicações)", m.name),
+        &fx("simulacao-replicacoes", &[("name", vx(&m.name))]),
         Some(cabecalho),
         linhas,
     );
     p.origem = Origem::Simulado {
         modelo: caminho.display().to_string(),
-        detalhe: format!("{} replicações, semente {}", reports.len(), m.run.seed),
+        detalhe: fx(
+            "simulacao-replicacoes_semente",
+            &[("reports", vx(&reports.len())), ("seed", vx(&m.run.seed))],
+        ),
         hash,
     };
     Ok(p)
@@ -154,17 +162,21 @@ pub fn experimento(caminho: &Path) -> Result<Planilha, String> {
         }
     }
     let mut p = de_linhas(
-        &format!("{} (experimento)", exp.name),
+        &fx("simulacao-experimento", &[("name", vx(&exp.name))]),
         Some(cabecalho),
         linhas,
     );
     p.origem = Origem::Simulado {
         modelo: modelo.display().to_string(),
-        detalhe: format!(
-            "experimento '{}' ({}), {} cenários, {reps} replicações, semente {semente}",
-            exp.name,
-            caminho.display(),
-            exp.scenarios.len()
+        detalhe: fx(
+            "simulacao-experimento_cenarios_replicacoes_semente",
+            &[
+                ("name", vx(&exp.name)),
+                ("caminho", vx(&caminho.display())),
+                ("scenarios", vx(&exp.scenarios.len())),
+                ("reps", vx(&reps)),
+                ("semente", vx(&semente)),
+            ],
         ),
         hash,
     };
@@ -180,9 +192,9 @@ pub fn medicoes(caminho: &Path, reps: Option<u32>) -> Result<Planilha, String> {
         .map_err(|e| format!("{}: {e}", caminho.display()))?;
     let r = utsim_qualidade_core::simulado::rodar(&m, reps).map_err(|e| e.to_string())?;
     if r.medicoes.is_empty() {
-        return Err(format!(
-            "{}: o modelo não mede nenhuma característica de qualidade (campo quality dos nós)",
-            caminho.display()
+        return Err(fx(
+            "simulacao-o_modelo_nao_mede_nenhuma",
+            &[("caminho", vx(&caminho.display()))],
         ));
     }
     let cabecalho = [
@@ -209,13 +221,19 @@ pub fn medicoes(caminho: &Path, reps: Option<u32>) -> Result<Planilha, String> {
             ]
         })
         .collect();
-    let mut p = de_linhas(&format!("{} (medições)", m.name), Some(cabecalho), linhas);
+    let mut p = de_linhas(
+        &fx("simulacao-medicoes", &[("name", vx(&m.name))]),
+        Some(cabecalho),
+        linhas,
+    );
     p.origem = Origem::Simulado {
         modelo: caminho.display().to_string(),
-        detalhe: format!(
-            "medições das características, {} replicações, semente {}",
-            r.replicacoes.len(),
-            m.run.seed
+        detalhe: fx(
+            "simulacao-medicoes_das_caracteristicas_replicacoes_semente",
+            &[
+                ("replicacoes", vx(&r.replicacoes.len())),
+                ("seed", vx(&m.run.seed)),
+            ],
         ),
         hash,
     };

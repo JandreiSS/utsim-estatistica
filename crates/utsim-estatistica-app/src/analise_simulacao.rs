@@ -7,6 +7,7 @@
 //! automático do UTSim). Precisão e ajuste devolvem uma [`Proposta`] que o usuário pode
 //! gravar no modelo (com a trava).
 
+use crate::texto::{fx, tx, vx};
 use std::collections::BTreeMap;
 
 use utsim_fit::auto::{AutoConfig, Criterion, auto_fit};
@@ -20,12 +21,20 @@ use crate::analise::{
 use crate::planilha::{Planilha, fmt};
 
 fn indice(pe: &Pedido, p: &Planilha, k: usize) -> Result<usize, String> {
-    p.indice(pe.coluna(k).ok_or("coluna não escolhida")?)
-        .ok_or_else(|| "a coluna não existe mais na planilha".into())
+    p.indice(
+        pe.coluna(k)
+            .ok_or(tx("analise-simulacao-coluna_nao_escolhida"))?,
+    )
+    .ok_or_else(|| tx("analise-simulacao-a_coluna_nao_existe_mais").into())
 }
 
 fn sim_nao(b: bool) -> String {
-    if b { "sim" } else { "não" }.into()
+    if b {
+        tx("analise-simulacao-sim")
+    } else {
+        tx("analise-simulacao-nao")
+    }
+    .into()
 }
 
 fn cabecalho(c: &[&str]) -> Vec<String> {
@@ -38,7 +47,7 @@ fn nivel(x: f64) -> Result<f64, String> {
     if l > 0.0 && l < 1.0 {
         Ok(l)
     } else {
-        Err("a confiança precisa estar entre 0 e 1 (por exemplo 0,95)".into())
+        Err(tx("analise-simulacao-a_confianca_precisa_estar_entre").into())
     }
 }
 
@@ -50,78 +59,101 @@ pub(crate) fn equivalencia(pe: &Pedido, p: &Planilha) -> Result<Resultado, Strin
     let modo = pe.opcao(2);
     let (lo, hi, mu0, alpha) = (pe.numero(3), pe.numero(4), pe.numero(5), pe.numero(6));
     if lo >= hi {
-        return Err("o limite inferior precisa ser menor que o superior".into());
+        return Err(tx("analise-simulacao-o_limite_inferior_precisa_ser").into());
     }
     if !(alpha > 0.0 && alpha < 0.5) {
-        return Err("a significância precisa estar entre 0 e 0,5".into());
+        return Err(tx("analise-simulacao-a_significancia_precisa_estar_entre").into());
     }
     let (xa, xb) = (p.valores(a), p.valores(b));
     let (t, o_que) = match modo {
         0 => (
             equivalence::two_sample(&xa, &xb, false, lo, hi, alpha),
-            format!("média de {na} − média de {nb}"),
+            fx(
+                "analise-simulacao-media_de_media_de",
+                &[("na", vx(&na)), ("nb", vx(&nb))],
+            ),
         ),
         1 => {
             let (x, y) = pares(p, a, b);
             (
                 equivalence::paired(&x, &y, lo, hi, alpha),
-                format!("média de {na} − {nb} (pareada)"),
+                fx(
+                    "analise-simulacao-media_de_pareada",
+                    &[("na", vx(&na)), ("nb", vx(&nb))],
+                ),
             )
         }
         _ => (
             equivalence::one_sample(&xa, mu0, lo, hi, alpha),
-            format!("média de {na} − μ₀ ({})", fmt(mu0)),
+            fx(
+                "analise-simulacao-media_de_0",
+                &[("na", vx(&na)), ("mu0", vx(&fmt(mu0)))],
+            ),
         ),
     };
-    let t = t.ok_or("são precisos ao menos 2 valores com variação em cada amostra")?;
+    let t = t.ok_or(tx("analise-simulacao-sao_precisos_ao_menos_2"))?;
     let conf = format!("{}%", fmt(100.0 * (1.0 - 2.0 * alpha)));
     let mut r = Resultado {
         valores: vec![
-            ("diferença estimada".into(), t.test.estimate),
+            (
+                tx("analise-simulacao-diferenca_estimada").into(),
+                t.test.estimate,
+            ),
             ("erro-padrão".into(), t.test.se),
-            ("graus de liberdade".into(), t.test.df),
-            ("limite inferior".into(), lo),
-            ("limite superior".into(), hi),
-            ("t (lado inferior)".into(), t.t_low),
-            ("p (lado inferior)".into(), t.p_low),
-            ("t (lado superior)".into(), t.t_high),
-            ("p (lado superior)".into(), t.p_high),
-            ("p do TOST".into(), t.p_value),
-            (format!("IC de {conf}: inferior"), t.ci.0),
-            (format!("IC de {conf}: superior"), t.ci.1),
+            (tx("analise-simulacao-graus_de_liberdade").into(), t.test.df),
+            (tx("analise-simulacao-limite_inferior").into(), lo),
+            (tx("analise-simulacao-limite_superior").into(), hi),
+            (tx("analise-simulacao-t_lado_inferior").into(), t.t_low),
+            (tx("analise-simulacao-p_lado_inferior").into(), t.p_low),
+            (tx("analise-simulacao-t_lado_superior").into(), t.t_high),
+            (tx("analise-simulacao-p_lado_superior").into(), t.p_high),
+            (tx("analise-simulacao-p_do_tost").into(), t.p_value),
+            (
+                fx("analise-simulacao-ic_de_inferior", &[("conf", vx(&conf))]),
+                t.ci.0,
+            ),
+            (
+                fx("analise-simulacao-ic_de_superior", &[("conf", vx(&conf))]),
+                t.ci.1,
+            ),
         ],
         ..Resultado::default()
     };
     r.conclusao = if t.equivalent {
-        format!(
-            "equivalentes: a {o_que} fica entre {} e {} (p = {}; o IC de {conf}, [{}; {}], cabe nos limites)",
-            fmt(lo),
-            fmt(hi),
-            p_texto(t.p_value),
-            fmt(t.ci.0),
-            fmt(t.ci.1)
+        fx(
+            "analise-simulacao-equivalentes_a_fica_entre_e",
+            &[
+                ("o_que", vx(&o_que)),
+                ("lo", vx(&fmt(lo))),
+                ("hi", vx(&fmt(hi))),
+                ("p_value", vx(&p_texto(t.p_value))),
+                ("conf", vx(&conf)),
+                ("ci", vx(&fmt(t.ci.0))),
+                ("ci2", vx(&fmt(t.ci.1))),
+            ],
         )
     } else {
-        format!(
-            "não dá para afirmar equivalência: o IC de {conf} da {o_que}, [{}; {}], sai dos limites {} e {} (p = {})",
-            fmt(t.ci.0),
-            fmt(t.ci.1),
-            fmt(lo),
-            fmt(hi),
-            p_texto(t.p_value)
+        fx(
+            "analise-simulacao-nao_da_para_afirmar_equivalencia",
+            &[
+                ("conf", vx(&conf)),
+                ("o_que", vx(&o_que)),
+                ("ci", vx(&fmt(t.ci.0))),
+                ("ci2", vx(&fmt(t.ci.1))),
+                ("lo", vx(&fmt(lo))),
+                ("hi", vx(&fmt(hi))),
+                ("p_value", vx(&p_texto(t.p_value))),
+            ],
         )
     };
-    r.avisos.push(
-        "Os limites vêm do processo (a menor diferença que importa), não dos dados. \
-         Um teste t sem significância não prova igualdade; o TOST prova."
-            .into(),
-    );
+    r.avisos
+        .push(tx("analise-simulacao-os_limites_vem_do_processo").into());
     let grupos: Vec<(String, Vec<f64>)> = if modo == 2 {
         vec![(na, xa)]
     } else {
         vec![(na, xa), (nb, xb)]
     };
-    if let Some(g) = caixas("Amostras", &grupos) {
+    if let Some(g) = caixas(tx("analise-simulacao-amostras"), &grupos) {
         r.graficos.push(g);
     }
     Ok(r)
@@ -155,7 +187,7 @@ pub(crate) fn cenarios(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         por[k].insert(r.round() as i64, x);
     }
     if nomes.len() < 2 {
-        return Err("são precisos ao menos 2 cenários".into());
+        return Err(tx("analise-simulacao-sao_precisos_ao_menos_2-2").into());
     }
     // Só as replicações presentes em todos os cenários entram no pareamento.
     let comuns: Vec<i64> = por[0]
@@ -164,7 +196,7 @@ pub(crate) fn cenarios(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         .filter(|r| por.iter().all(|m| m.contains_key(r)))
         .collect();
     if comuns.len() < 2 {
-        return Err("são precisas ao menos 2 replicações presentes em todos os cenários".into());
+        return Err(tx("analise-simulacao-sao_precisas_ao_menos_2").into());
     }
     let alinhados: Vec<Vec<f64>> = por
         .iter()
@@ -175,18 +207,23 @@ pub(crate) fn cenarios(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
 
     let mut r = Resultado::default();
     r.valores.push(("cenários".into(), nomes.len() as f64));
-    r.valores
-        .push(("replicações pareadas".into(), comuns.len() as f64));
+    r.valores.push((
+        tx("analise-simulacao-replicacoes_pareadas").into(),
+        comuns.len() as f64,
+    ));
     let mut resumo = Tabela {
-        titulo: format!("{resposta} por cenário (IC de 95%)"),
+        titulo: fx(
+            "analise-simulacao-por_cenario_ic_de_95",
+            &[("resposta", vx(&resposta))],
+        ),
         cabecalho: cabecalho(&[
-            "Cenário",
+            tx("analise-simulacao-cenario"),
             "n",
-            "média",
-            "desvio",
-            "meia-largura",
-            "IC inferior",
-            "IC superior",
+            tx("analise-simulacao-media"),
+            tx("analise-simulacao-desvio"),
+            tx("analise-simulacao-meia_largura"),
+            tx("analise-simulacao-ic_inferior"),
+            tx("analise-simulacao-ic_superior"),
         ]),
         linhas: Vec::new(),
     };
@@ -201,19 +238,25 @@ pub(crate) fn cenarios(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
             fmt(s.mean - s.half_width),
             fmt(s.mean + s.half_width),
         ]);
-        r.valores.push((format!("média de {nome}"), s.mean));
+        r.valores.push((
+            fx("analise-simulacao-media_de", &[("nome", vx(&nome))]),
+            s.mean,
+        ));
     }
     r.tabelas.push(resumo);
 
     let mut dif = Tabela {
-        titulo: format!("Diferença para {} (pareada, IC de 95%)", nomes[0]),
+        titulo: fx(
+            "analise-simulacao-diferenca_para_pareada_ic_de",
+            &[("nomes", vx(&nomes[0]))],
+        ),
         cabecalho: cabecalho(&[
-            "Cenário",
-            "diferença média",
-            "IC inferior",
-            "IC superior",
+            tx("analise-simulacao-cenario"),
+            tx("analise-simulacao-diferenca_media"),
+            tx("analise-simulacao-ic_inferior"),
+            tx("analise-simulacao-ic_superior"),
             "p",
-            "difere",
+            tx("analise-simulacao-difere"),
         ]),
         linhas: Vec::new(),
     };
@@ -256,18 +299,20 @@ pub(crate) fn cenarios(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         let refs: Vec<&[f64]> = alinhados.iter().map(Vec::as_slice).collect();
         if let Some(b) = compare::bonferroni_paired(&refs, NIVEL) {
             let mut t = Tabela {
-                titulo: format!(
-                    "Todos os pares (Bonferroni, {} comparações, {} de confiança em cada)",
-                    b.comparisons,
-                    fmt(b.level_each)
+                titulo: fx(
+                    "analise-simulacao-todos_os_pares_bonferroni_comparacoes",
+                    &[
+                        ("comparisons", vx(&b.comparisons)),
+                        ("level_each", vx(&fmt(b.level_each))),
+                    ],
                 ),
                 cabecalho: cabecalho(&[
-                    "Par",
-                    "diferença",
-                    "IC inferior",
-                    "IC superior",
-                    "p ajustado",
-                    "difere",
+                    tx("analise-simulacao-par"),
+                    tx("analise-simulacao-diferenca"),
+                    tx("analise-simulacao-ic_inferior"),
+                    tx("analise-simulacao-ic_superior"),
+                    tx("analise-simulacao-p_ajustado"),
+                    tx("analise-simulacao-difere"),
                 ]),
                 linhas: Vec::new(),
             };
@@ -285,29 +330,36 @@ pub(crate) fn cenarios(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         }
     }
     r.conclusao = if diferem.is_empty() {
-        format!(
-            "nenhum cenário difere de {} em {resposta} ao nível de 95%",
-            nomes[0]
+        fx(
+            "analise-simulacao-nenhum_cenario_difere_de_em",
+            &[("nomes", vx(&nomes[0])), ("resposta", vx(&resposta))],
         )
     } else {
-        format!(
-            "diferem de {} em {resposta}: {}",
-            nomes[0],
-            diferem.join(", ")
+        fx(
+            "analise-simulacao-diferem_de_em",
+            &[
+                ("nomes", vx(&nomes[0])),
+                ("resposta", vx(&resposta)),
+                ("diferem", vx(&diferem.join(", "))),
+            ],
         )
     };
-    r.avisos.push(
-        "A comparação é pareada por replicação: os cenários de um experimento do UTSim usam \
-         as mesmas sementes em cada replicação (números aleatórios comuns)."
-            .into(),
-    );
+    r.avisos
+        .push(tx("analise-simulacao-a_comparacao_e_pareada_por").into());
     if fora > 0 {
-        r.avisos.push(format!(
-            "{fora} valor(es) sem par em todos os cenários ficaram de fora."
+        r.avisos.push(fx(
+            "analise-simulacao-valor_es_sem_par_em",
+            &[("fora", vx(&fora))],
         ));
     }
     let grupos: Vec<(String, Vec<f64>)> = nomes.into_iter().zip(alinhados).collect();
-    if let Some(g) = caixas(&format!("{resposta} por cenário"), &grupos) {
+    if let Some(g) = caixas(
+        &fx(
+            "analise-simulacao-por_cenario",
+            &[("resposta", vx(&resposta))],
+        ),
+        &grupos,
+    ) {
         r.graficos.push(g);
     }
     Ok(r)
@@ -321,7 +373,7 @@ pub(crate) fn precisao(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     let alvo = pe.numero(2);
     let nivel = nivel(pe.numero(3))?;
     if alvo <= 0.0 {
-        return Err("a meia-largura desejada precisa ser maior que zero".into());
+        return Err(tx("analise-simulacao-a_meia_largura_desejada_precisa").into());
     }
     let target = if relativa {
         Target::Relative(alvo / 100.0)
@@ -330,15 +382,18 @@ pub(crate) fn precisao(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     };
     let conf = format!("{}%", fmt(100.0 * nivel));
     let mut t = Tabela {
-        titulo: format!("Precisão com {conf} de confiança"),
+        titulo: fx(
+            "analise-simulacao-precisao_com_de_confianca",
+            &[("conf", vx(&conf))],
+        ),
         cabecalho: cabecalho(&[
-            "Indicador",
-            "replicações",
-            "média",
-            "meia-largura atual",
-            "meia-largura desejada",
-            "necessárias",
-            "faltam",
+            tx("analise-simulacao-indicador"),
+            tx("analise-simulacao-replicacoes"),
+            tx("analise-simulacao-media"),
+            tx("analise-simulacao-meia_largura_atual"),
+            tx("analise-simulacao-meia_largura_desejada"),
+            tx("analise-simulacao-necessarias"),
+            tx("analise-simulacao-faltam"),
         ]),
         linhas: Vec::new(),
     };
@@ -346,12 +401,18 @@ pub(crate) fn precisao(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     let mut atuais = usize::MAX;
     let mut primeira = None;
     for nome in &nomes {
-        let i = p
-            .indice(nome)
-            .ok_or_else(|| format!("a coluna '{nome}' não existe mais"))?;
+        let i = p.indice(nome).ok_or_else(|| {
+            fx(
+                "analise-simulacao-a_coluna_nao_existe_mais-2",
+                &[("nome", vx(&nome))],
+            )
+        })?;
         let xs = p.valores(i);
         if xs.len() < 2 {
-            return Err(format!("'{nome}' precisa de ao menos 2 replicações"));
+            return Err(fx(
+                "analise-simulacao-precisa_de_ao_menos_2",
+                &[("nome", vx(&nome))],
+            ));
         }
         let pr = precision::precision(&xs, target, nivel);
         atuais = atuais.min(pr.current.n);
@@ -373,42 +434,58 @@ pub(crate) fn precisao(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         }
     }
     let mut r = Resultado::default();
-    r.valores.push(("replicações atuais".into(), atuais as f64));
+    r.valores.push((
+        tx("analise-simulacao-replicacoes_atuais").into(),
+        atuais as f64,
+    ));
     r.tabelas.push(t);
     let alvo_txt = if relativa {
-        format!("{}% da média", fmt(alvo))
+        fx("analise-simulacao-da_media", &[("alvo", vx(&fmt(alvo)))])
     } else {
         fmt(alvo)
     };
     match necessarias {
         Some(n) => {
-            r.valores.push(("replicações necessárias".into(), n as f64));
+            r.valores.push((
+                tx("analise-simulacao-replicacoes_necessarias").into(),
+                n as f64,
+            ));
             r.valores
                 .push(("faltam".into(), n.saturating_sub(atuais) as f64));
             r.conclusao = if n <= atuais {
-                format!(
-                    "a precisão pedida ({alvo_txt}) já foi atingida com {atuais} replicações (bastariam {n})"
+                fx(
+                    "analise-simulacao-a_precisao_pedida_ja_foi",
+                    &[
+                        ("alvo_txt", vx(&alvo_txt)),
+                        ("atuais", vx(&atuais)),
+                        ("n", vx(&n)),
+                    ],
                 )
             } else {
-                format!(
-                    "para meia-largura de {alvo_txt} com {conf} de confiança são precisas {n} replicações; faltam {}",
-                    n - atuais
+                fx(
+                    "analise-simulacao-para_meia_largura_de_com",
+                    &[
+                        ("alvo_txt", vx(&alvo_txt)),
+                        ("conf", vx(&conf)),
+                        ("n", vx(&n)),
+                        ("atuais", vx(&(n - atuais))),
+                    ],
                 )
             };
             r.proposta = Some(Proposta::Replicacoes(n.max(2) as u32));
         }
         None => {
-            r.conclusao = format!(
-                "não dá para estimar as replicações para {alvo_txt}: média zero, alvo muito pequeno ou mais de {} replicações",
-                precision::MAX_REPLICATIONS
+            r.conclusao = fx(
+                "analise-simulacao-nao_da_para_estimar_as",
+                &[
+                    ("alvo_txt", vx(&alvo_txt)),
+                    ("precision", vx(&precision::MAX_REPLICATIONS)),
+                ],
             );
         }
     }
-    r.avisos.push(
-        "A conta supõe que o desvio-padrão entre replicações fica como o de agora; rode as \
-         replicações que faltam e confira de novo."
-            .into(),
-    );
+    r.avisos
+        .push(tx("analise-simulacao-a_conta_supoe_que_o").into());
     // A meia-largura esperada conforme o número de replicações (o primeiro indicador).
     if let Some((nome, pr)) = primeira {
         let fim = pr.needed.unwrap_or(atuais).max(atuais).saturating_mul(3) / 2;
@@ -417,7 +494,10 @@ pub(crate) fn precisao(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         let ns: Vec<usize> = (2..=fim).step_by(passo).collect();
         let s = pr.current.std_dev;
         r.graficos.push(Grafico::Linhas {
-            titulo: format!("Meia-largura esperada de {nome} por número de replicações"),
+            titulo: fx(
+                "analise-simulacao-meia_largura_esperada_de_por",
+                &[("nome", vx(&nome))],
+            ),
             barras: false,
             rotulos: ns.iter().map(|n| n.to_string()).collect(),
             series: vec![(
@@ -439,7 +519,7 @@ pub(crate) fn ajuste(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     let nome = p.colunas[i].nome.clone();
     let xs = p.valores(i);
     if xs.len() < 5 {
-        return Err("são precisos ao menos 5 valores para ajustar uma distribuição".into());
+        return Err(tx("analise-simulacao-sao_precisos_ao_menos_5").into());
     }
     let criterion = match pe.opcao(1) {
         0 => Criterion::Aic,
@@ -454,19 +534,19 @@ pub(crate) fn ajuste(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     let af = auto_fit(&nome, &xs, &cfg)?;
     let cands = &af.report.ranking.candidates;
     let mut t = Tabela {
-        titulo: format!(
-            "Famílias candidatas (ordem pelo critério {})",
-            criterion.label()
+        titulo: fx(
+            "analise-simulacao-familias_candidatas_ordem_pelo_criterio",
+            &[("label", vx(&criterion.label()))],
         ),
         cabecalho: cabecalho(&[
-            "Posição",
-            "Família",
-            "Parâmetros",
-            "AIC",
-            "BIC",
-            "p (KS)",
-            "p (AD)",
-            "Situação",
+            tx("analise-simulacao-posicao"),
+            tx("analise-simulacao-familia"),
+            tx("analise-simulacao-parametros"),
+            tx("analise-simulacao-aic"),
+            tx("analise-simulacao-bic"),
+            tx("analise-simulacao-p_ks"),
+            tx("analise-simulacao-p_ad"),
+            tx("analise-simulacao-situacao"),
         ]),
         linhas: Vec::new(),
     };
@@ -476,13 +556,16 @@ pub(crate) fn ajuste(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     for (pos, &k) in af.order.iter().enumerate() {
         let c = &cands[k];
         let situacao = if let Some(e) = &c.fit_error {
-            format!("não se aplica: {e}")
+            fx("analise-simulacao-nao_se_aplica", &[("e", vx(&e))])
         } else if !c.rejected_by.is_empty() {
-            format!("rejeitada por {}", c.rejected_by.join(", "))
+            fx(
+                "analise-simulacao-rejeitada_por",
+                &[("rejected_by", vx(&c.rejected_by.join(", ")))],
+            )
         } else if af.chosen == Some(k) {
-            "escolhida".into()
+            tx("analise-simulacao-escolhida").into()
         } else {
-            "aceita".into()
+            tx("analise-simulacao-aceita").into()
         };
         t.linhas.push(vec![
             (pos + 1).to_string(),
@@ -506,17 +589,16 @@ pub(crate) fn ajuste(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     r.valores.push(("máximo".into(), af.support.max));
     r.tabelas.push(t);
     r.tabelas.push(Tabela {
-        titulo: "Por que esta distribuição".into(),
-        cabecalho: cabecalho(&["Justificativa"]),
+        titulo: tx("analise-simulacao-por_que_esta_distribuicao").into(),
+        cabecalho: cabecalho(&[tx("analise-simulacao-justificativa")]),
         linhas: af.justification.iter().map(|j| vec![j.clone()]).collect(),
     });
     r.conclusao = format!("{}: {ron}", af.family);
     r.avisos.push(af.support.description.clone());
     r.avisos.extend(af.warnings.iter().cloned());
     if af.empirical_fallback {
-        r.avisos.push(
-            "Nenhuma família foi aceita: a proposta é a distribuição empírica dos dados.".into(),
-        );
+        r.avisos
+            .push(tx("analise-simulacao-nenhuma_familia_foi_aceita_a").into());
     }
     if !ron.is_empty() {
         r.proposta = Some(Proposta::Dist {
@@ -524,7 +606,13 @@ pub(crate) fn ajuste(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
             ron,
         });
     }
-    if let Some(mut g) = histograma(&format!("{nome} e a distribuição ajustada"), &xs) {
+    if let Some(mut g) = histograma(
+        &fx(
+            "analise-simulacao-e_a_distribuicao_ajustada",
+            &[("nome", vx(&nome))],
+        ),
+        &xs,
+    ) {
         let fitted = af
             .chosen
             .and_then(|k| cands[k].fitted.as_ref())

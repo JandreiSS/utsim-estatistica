@@ -18,6 +18,7 @@ fn arquivo_a_abrir() -> Option<std::path::PathBuf> {
 }
 
 fn main() -> ExitCode {
+    utsim_idiomas::definir(utsim_idiomas::Idioma::inicial());
     if let Some(a) = std::env::args().nth(1) {
         match a.as_str() {
             "--versao" | "--version" | "-V" => {
@@ -55,7 +56,7 @@ fn main() -> ExitCode {
         options,
         Box::new(|cc| {
             utsim_ui_tema::install(&cc.egui_ctx);
-            utsim_ui_tema::usar_cor_do_app(&cc.egui_ctx, utsim_estatistica_app::app::MARCA.cor);
+            utsim_ui_tema::usar_cor_do_app(&cc.egui_ctx, utsim_estatistica_app::app::COR_APP);
             let mut app = App::new(utsim_estatistica_app::app::arquivo_config());
             if let Some(c) = arquivo_a_abrir() {
                 app.abrir_externo(&c);

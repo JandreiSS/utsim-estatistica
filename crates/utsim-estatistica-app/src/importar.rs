@@ -5,6 +5,7 @@
 //!
 //! A planilha importada leva a origem `Importado` com o nome do arquivo e o SHA-256 dos bytes.
 
+use crate::texto::{fx, tx, vx};
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
@@ -72,7 +73,7 @@ pub fn xlsx(nome: &str, bytes: &[u8], aba: Option<&str>) -> Result<Planilha, Str
         None => abas_xlsx(bytes)?
             .into_iter()
             .next()
-            .ok_or("o arquivo não tem abas")?,
+            .ok_or(tx("importar-o_arquivo_nao_tem_abas"))?,
     };
     let mut t = utsim_quality::data::xlsx::read(bytes, Some(&nome_aba))?;
     // O leitor comum só reconhece números com ponto. Uma primeira linha só de números com
@@ -105,11 +106,14 @@ pub fn arquivo(caminho: &Path, aba: Option<&str>) -> Result<Planilha, String> {
         .unwrap_or_default();
     match ext.as_str() {
         "xlsx" | "xlsm" => xlsx(&nome, &bytes, aba),
-        "xls" => Err("o formato .xls antigo não é lido: salve como .xlsx ou .csv".into()),
+        "xls" => Err(tx("importar-o_formato_xls_antigo_nao").into()),
         _ => {
             let mut p = csv(&nome, &bytes);
             if p.colunas.is_empty() {
-                return Err(format!("{nome}: nenhum dado encontrado"));
+                return Err(fx(
+                    "importar-nenhum_dado_encontrado",
+                    &[("nome", vx(&nome))],
+                ));
             }
             p.origem = Origem::Importado {
                 arquivo: nome,

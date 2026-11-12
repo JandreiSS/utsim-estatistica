@@ -1,6 +1,7 @@
 //! O resultado de uma análise (números, conclusão, tabelas e gráficos) e o histórico das
 //! análises da unidade.
 
+use crate::texto::{fx, tx, vx};
 use eframe::egui;
 use egui_plot::{
     Bar, BarChart, BoxElem, BoxPlot, BoxSpread, HLine, Legend, Line, Plot, PlotPoints, Points,
@@ -62,9 +63,12 @@ pub fn grafico(ui: &mut egui::Ui, id: &str, g: &Grafico) {
                 .map(|(i, e)| [0.5 * (bordas[i] + bordas[i + 1]), *e])
                 .collect();
             plot.show(ui, |p| {
-                p.bar_chart(BarChart::new("frequência", barras));
+                p.bar_chart(BarChart::new(tx("ui-resultado-frequencia"), barras));
                 if !curva.is_empty() {
-                    p.line(Line::new("esperada (ajuste)", PlotPoints::new(curva)));
+                    p.line(Line::new(
+                        tx("ui-resultado-esperada_ajuste"),
+                        PlotPoints::new(curva),
+                    ));
                 }
             });
         }
@@ -97,9 +101,12 @@ pub fn grafico(ui: &mut egui::Ui, id: &str, g: &Grafico) {
                     }
                 })
                 .show(ui, |p| {
-                    p.box_plot(BoxPlot::new("caixas", elems));
+                    p.box_plot(BoxPlot::new(tx("ui-resultado-caixas"), elems));
                     if !atipicos.is_empty() {
-                        p.points(Points::new("atípicos", PlotPoints::new(atipicos)).radius(3.0));
+                        p.points(
+                            Points::new(tx("ui-resultado-atipicos"), PlotPoints::new(atipicos))
+                                .radius(3.0),
+                        );
                     }
                 });
         }
@@ -119,11 +126,16 @@ pub fn grafico(ui: &mut egui::Ui, id: &str, g: &Grafico) {
                 .iter()
                 .map(|z| [media + z * desvio, *z])
                 .collect();
-            plot.x_axis_label("valor")
-                .y_axis_label("escore normal")
+            plot.x_axis_label(tx("ui-resultado-valor"))
+                .y_axis_label(tx("ui-resultado-escore_normal"))
                 .show(ui, |p| {
-                    p.points(Points::new("dados", PlotPoints::new(pts)).radius(3.0));
-                    p.line(Line::new("normal ajustada", PlotPoints::new(reta)));
+                    p.points(
+                        Points::new(tx("ui-resultado-dados"), PlotPoints::new(pts)).radius(3.0),
+                    );
+                    p.line(Line::new(
+                        tx("ui-resultado-normal_ajustada"),
+                        PlotPoints::new(reta),
+                    ));
                 });
         }
         Grafico::Dispersao {
@@ -138,10 +150,12 @@ pub fn grafico(ui: &mut egui::Ui, id: &str, g: &Grafico) {
             plot.x_axis_label(x.clone())
                 .y_axis_label(y.clone())
                 .show(ui, |p| {
-                    p.points(Points::new("pontos", PlotPoints::new(pts)).radius(3.0));
+                    p.points(
+                        Points::new(tx("ui-resultado-pontos"), PlotPoints::new(pts)).radius(3.0),
+                    );
                     if let Some((a, b)) = reta {
                         p.line(Line::new(
-                            "mínimos quadrados",
+                            tx("ui-resultado-minimos_quadrados"),
                             PlotPoints::new(vec![[xmin, a + b * xmin], [xmax, a + b * xmax]]),
                         ));
                     }
@@ -198,7 +212,7 @@ pub fn grafico(ui: &mut egui::Ui, id: &str, g: &Grafico) {
 pub fn resultado(app: &mut App, ui: &mut egui::Ui) {
     let Some(a) = app.atual.clone() else {
         ui.add_space(20.0);
-        ui.label("Nenhuma análise ainda. Escolha uma no menu Estatística ou Gráficos.");
+        ui.label(tx("ui-resultado-nenhuma_analise_ainda_escolha_uma"));
         return;
     };
     let reg = &a.registro;
@@ -209,26 +223,34 @@ pub fn resultado(app: &mut App, ui: &mut egui::Ui) {
         .show(ui, |ui| {
             ui.heading(&reg.titulo);
             ui.horizontal_wrapped(|ui| {
-                ui.weak(format!(
-                    "Planilha {} · origem: {} · {} · {}",
-                    reg.planilha_nome, reg.origem, reg.autor, reg.data
+                ui.weak(fx(
+                    "ui-resultado-planilha_origem",
+                    &[
+                        ("planilha_nome", vx(&reg.planilha_nome)),
+                        ("origem", vx(&reg.origem)),
+                        ("autor", vx(&reg.autor)),
+                        ("data", vx(&reg.data)),
+                    ],
                 ));
             });
             if let Some(av) = &a.aviso {
                 ui.colored_label(egui::Color32::from_rgb(230, 160, 40), av);
             }
             ui.horizontal(|ui| {
-                if ui.button("Relatório HTML e PDF").clicked() {
+                if ui.button(tx("ui-resultado-relatorio_html_e_pdf")).clicked() {
                     app.relatorio_atual();
                 }
-                if ui.button("Refazer com outras escolhas…").clicked() {
+                if ui
+                    .button(tx("ui-resultado-refazer_com_outras_escolhas"))
+                    .clicked()
+                {
                     app.dialogo = Some(Dialogo::Analise(reg.pedido.clone()));
                 }
             });
             ui.separator();
             if !r.conclusao.is_empty() {
                 egui::Frame::group(ui.style()).show(ui, |ui| {
-                    ui.strong("Conclusão");
+                    ui.strong(tx("ui-resultado-conclusao"));
                     ui.label(&r.conclusao);
                 });
                 ui.add_space(6.0);
@@ -256,7 +278,7 @@ pub fn resultado(app: &mut App, ui: &mut egui::Ui) {
                 grafico(ui, &format!("grafico_{}_{i}", reg.id), g);
             }
             for n in &r.avisos {
-                ui.weak(format!("Observação: {n}"));
+                ui.weak(fx("ui-resultado-observacao", &[("n", vx(&n))]));
             }
         });
 }
@@ -264,21 +286,19 @@ pub fn resultado(app: &mut App, ui: &mut egui::Ui) {
 /// A proposta de mudança no modelo (ajuste de distribuição, precisão) e o botão de aplicar.
 fn proposta(app: &mut App, ui: &mut egui::Ui, p: &Proposta) {
     egui::Frame::group(ui.style()).show(ui, |ui| {
-        ui.strong("Gravar no modelo do UTSim");
+        ui.strong(tx("ui-resultado-gravar_no_modelo_do_utsim"));
         let texto = match p {
-            Proposta::Dist { familia, ron } => {
-                format!("Distribuição escolhida ({familia}): {ron}")
-            }
-            Proposta::Replicacoes(n) => format!("run.replications = {n}"),
+            Proposta::Dist { familia, ron } => fx(
+                "ui-resultado-distribuicao_escolhida",
+                &[("familia", vx(&familia)), ("ron", vx(&ron))],
+            ),
+            Proposta::Replicacoes(n) => fx("ui-resultado-run_replications", &[("n", vx(&n))]),
         };
         ui.monospace(texto);
         match app.modelo.as_ref() {
             None => {
-                ui.weak(
-                    "Abra o modelo para aplicar. A mudança vira um passo de desfazer e só vai \
-                     ao arquivo quando você grava.",
-                );
-                if ui.button("Abrir modelo…").clicked() {
+                ui.weak(tx("ui-resultado-abra_o_modelo_para_aplicar"));
+                if ui.button(tx("ui-resultado-abrir_modelo")).clicked() {
                     app.dialogo = Some(Dialogo::AbrirModelo {
                         caminho: app
                             .modelo_sugerido()
@@ -288,13 +308,19 @@ fn proposta(app: &mut App, ui: &mut egui::Ui, p: &Proposta) {
                 }
             }
             Some(m) => {
-                ui.weak(format!("Modelo aberto: {}", m.arquivo().display()));
+                ui.weak(fx(
+                    "ui-resultado-modelo_aberto",
+                    &[("arquivo", vx(&m.arquivo().display()))],
+                ));
                 if let Some(a) = m.aviso_trava() {
                     ui.colored_label(egui::Color32::from_rgb(230, 160, 40), a);
                 }
                 let pode = m.pode_editar();
                 let clicou = ui
-                    .add_enabled(pode, egui::Button::new("Aplicar ao modelo…"))
+                    .add_enabled(
+                        pode,
+                        egui::Button::new(tx("ui-resultado-aplicar_ao_modelo")),
+                    )
                     .clicked();
                 if clicou {
                     match p {
@@ -314,33 +340,32 @@ fn proposta(app: &mut App, ui: &mut egui::Ui, p: &Proposta) {
 
 pub fn historico(app: &mut App, ui: &mut egui::Ui) {
     let Some(u) = app.sessao.unidade.as_ref() else {
-        ui.label("Abra uma unidade na tela Início.");
+        ui.label(tx("ui-resultado-abra_uma_unidade_na_tela"));
         return;
     };
     let regs = crate::projeto::historico(u);
-    ui.heading("Histórico de análises");
-    ui.label(
-        "Cada análise guarda a planilha e o hash dos dados. \"Rodar de novo\" recalcula com a \
-         planilha de agora e avisa se os dados mudaram. Marque análises para o relatório \
-         consolidado.",
-    );
+    ui.heading(tx("ui-resultado-historico_de_analises"));
+    ui.label(tx("ui-resultado-cada_analise_guarda_a_planilha"));
     ui.horizontal(|ui| {
         if ui
             .add_enabled(
                 !app.marcadas.is_empty(),
-                egui::Button::new("Relatório consolidado…"),
+                egui::Button::new(tx("ui-resultado-relatorio_consolidado")),
             )
             .clicked()
         {
             app.dialogo = Some(Dialogo::Consolidado {
-                titulo: "Relatório de análises".into(),
+                titulo: tx("ui-resultado-relatorio_de_analises").into(),
             });
         }
-        ui.weak(format!("{} marcada(s)", app.marcadas.len()));
+        ui.weak(fx(
+            "ui-resultado-marcada_s",
+            &[("marcadas", vx(&app.marcadas.len()))],
+        ));
     });
     ui.separator();
     if regs.is_empty() {
-        ui.label("Nenhuma análise ainda.");
+        ui.label(tx("ui-resultado-nenhuma_analise_ainda"));
         return;
     }
     let mut rodar = None;
@@ -353,7 +378,14 @@ pub fn historico(app: &mut App, ui: &mut egui::Ui) {
                 .striped(true)
                 .num_columns(6)
                 .show(ui, |ui| {
-                    for h in ["", "Análise", "Planilha", "Quando", "Conclusão", ""] {
+                    for h in [
+                        "",
+                        tx("ui-resultado-analise"),
+                        tx("ui-resultado-planilha"),
+                        tx("ui-resultado-quando"),
+                        tx("ui-resultado-conclusao"),
+                        "",
+                    ] {
                         ui.strong(h);
                     }
                     ui.end_row();
@@ -371,10 +403,10 @@ pub fn historico(app: &mut App, ui: &mut egui::Ui) {
                         ui.label(format!("{} · {}", r.data, r.autor));
                         ui.add(egui::Label::new(&r.conclusao).wrap());
                         ui.horizontal(|ui| {
-                            if ui.button("Rodar de novo").clicked() {
+                            if ui.button(tx("ui-resultado-rodar_de_novo")).clicked() {
                                 rodar = Some(r.id.clone());
                             }
-                            if ui.small_button("Tirar").clicked() {
+                            if ui.small_button(tx("ui-resultado-tirar")).clicked() {
                                 remover = Some(r.id.clone());
                             }
                         });

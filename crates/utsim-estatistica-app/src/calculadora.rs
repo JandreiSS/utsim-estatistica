@@ -11,6 +11,7 @@
 //! vazia.
 
 use crate::planilha::Planilha;
+use crate::texto::{fx, sx, tx, vx};
 
 #[derive(Clone, Debug, PartialEq)]
 enum Token {
@@ -51,13 +52,13 @@ fn tokens(texto: &str) -> Result<Vec<Token>, String> {
             let v = s
                 .replace(',', ".")
                 .parse::<f64>()
-                .map_err(|_| format!("número inválido: {s}"))?;
+                .map_err(|_| fx("calculadora-numero_invalido", &[("s", vx(&s))]))?;
             t.push(Token::Num(v));
         } else if ch == '\'' || ch == '"' {
             let fim = c[i + 1..]
                 .iter()
                 .position(|&x| x == ch)
-                .ok_or("aspas sem fechar")?;
+                .ok_or(tx("calculadora-aspas_sem_fechar"))?;
             t.push(Token::Nome(c[i + 1..i + 1 + fim].iter().collect()));
             i += fim + 2;
         } else if ch.is_alphabetic() || ch == '_' {
@@ -79,7 +80,7 @@ fn tokens(texto: &str) -> Result<Vec<Token>, String> {
             t.push(Token::Sep);
             i += 1;
         } else {
-            return Err(format!("caractere inesperado: '{ch}'"));
+            return Err(fx("calculadora-caractere_inesperado", &[("ch", vx(&ch))]));
         }
     }
     Ok(t)
@@ -159,7 +160,7 @@ impl Leitor<'_> {
                 let e = self.soma()?;
                 match self.proximo() {
                     Some(Token::Fecha) => Ok(e),
-                    _ => Err("falta fechar o parêntese".into()),
+                    _ => Err(tx("calculadora-falta_fechar_o_parentese").into()),
                 }
             }
             Some(Token::Nome(n)) => {
@@ -172,7 +173,12 @@ impl Leitor<'_> {
                             match self.proximo() {
                                 Some(Token::Sep) => continue,
                                 Some(Token::Fecha) => break,
-                                _ => return Err(format!("falta fechar os argumentos de {n}")),
+                                _ => {
+                                    return Err(fx(
+                                        "calculadora-falta_fechar_os_argumentos_de",
+                                        &[("n", vx(&n))],
+                                    ));
+                                }
                             }
                         }
                     } else {
@@ -185,11 +191,14 @@ impl Leitor<'_> {
                     };
                     if FUNCOES.contains(&f.as_str()) || AGREGADOS.contains(&f.as_str()) {
                         if !aridade.contains(&args.len()) {
-                            return Err(format!("{n}: número de argumentos errado"));
+                            return Err(fx(
+                                "calculadora-numero_de_argumentos_errado",
+                                &[("n", vx(&n))],
+                            ));
                         }
                         Ok(No::Funcao(f, args))
                     } else {
-                        Err(format!("função desconhecida: {n}"))
+                        Err(fx("calculadora-funcao_desconhecida", &[("n", vx(&n))]))
                     }
                 } else {
                     self.p
@@ -201,11 +210,14 @@ impl Leitor<'_> {
                                 .position(|c| c.nome.to_lowercase() == n.to_lowercase())
                         })
                         .map(No::Coluna)
-                        .ok_or_else(|| format!("coluna desconhecida: {n}"))
+                        .ok_or_else(|| fx("calculadora-coluna_desconhecida", &[("n", vx(&n))]))
                 }
             }
-            Some(t) => Err(format!("não esperava {t:?} aqui")),
-            None => Err("a expressão terminou antes da hora".into()),
+            Some(t) => Err(fx(
+                "calculadora-nao_esperava_aqui",
+                &[("t", sx(format!("{:?}", t)))],
+            )),
+            None => Err(tx("calculadora-a_expressao_terminou_antes_da").into()),
         }
     }
 }
@@ -313,12 +325,15 @@ fn calcular(no: &No, p: &Planilha, n: usize) -> Vec<Option<f64>> {
 pub fn avaliar(expressao: &str, p: &Planilha) -> Result<Vec<Option<f64>>, String> {
     let t = tokens(expressao)?;
     if t.is_empty() {
-        return Err("escreva uma expressão".into());
+        return Err(tx("calculadora-escreva_uma_expressao").into());
     }
     let mut l = Leitor { t, i: 0, p };
     let no = l.soma()?;
     if l.i < l.t.len() {
-        return Err(format!("sobrou {:?} no fim da expressão", l.t[l.i]));
+        return Err(fx(
+            "calculadora-sobrou_no_fim_da_expressao",
+            &[("i", sx(format!("{:?}", l.t[l.i])))],
+        ));
     }
     Ok(calcular(&no, p, p.linhas()))
 }

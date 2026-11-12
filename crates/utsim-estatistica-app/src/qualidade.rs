@@ -8,6 +8,7 @@
 //! pedidos da pasta do autor voltam a esperar ([`pendentes`]). Lido, o par pedido e
 //! resposta vai para `lidos/` ([`arquivar`]).
 
+use crate::texto::{fx, tx, vx};
 use std::path::{Path, PathBuf};
 
 use crate::planilha::Planilha;
@@ -34,10 +35,10 @@ impl Ferramenta {
 
     pub fn nome(self) -> &'static str {
         match self {
-            Ferramenta::Capacidade => "Capacidade do processo",
-            Ferramenta::Carta => "Cartas de controle",
-            Ferramenta::Msa => "Análise do sistema de medição (MSA)",
-            Ferramenta::Pareto => "Pareto",
+            Ferramenta::Capacidade => tx("qualidade-capacidade_do_processo"),
+            Ferramenta::Carta => tx("qualidade-cartas_de_controle"),
+            Ferramenta::Msa => tx("qualidade-analise_do_sistema_de_medicao"),
+            Ferramenta::Pareto => tx("qualidade-pareto"),
         }
     }
 
@@ -54,24 +55,10 @@ impl Ferramenta {
     /// Onde fica no Qualidade e que forma de dados a tela espera.
     pub fn onde(self) -> &'static str {
         match self {
-            Ferramenta::Capacidade => {
-                "Escolha uma coluna de medições, na ordem da coleta (vale a última coluna de \
-                 números). Os limites LIE e LSE são preenchidos no Qualidade."
-            }
-            Ferramenta::Carta => {
-                "Escolha uma coluna de medições, na ordem da coleta. Com mais colunas, a primeira \
-                 de números marcada é a medição e a outra é o subgrupo (amostra, lote, hora): \
-                 o tamanho do subgrupo sai das repetições seguidas dela."
-            }
-            Ferramenta::Msa => {
-                "Escolha as colunas peça, operador e medida. O Qualidade as acha pelo nome do \
-                 cabeçalho (peca ou peça, operador, medida, medicao ou valor)."
-            }
-            Ferramenta::Pareto => {
-                "Escolha a coluna das categorias (defeito, posto) e, se quiser, uma coluna de \
-                 números para somar no lugar de contar. Vai já contado: categoria;contagem, da \
-                 maior para a menor."
-            }
+            Ferramenta::Capacidade => tx("qualidade-escolha_uma_coluna_de_medicoes"),
+            Ferramenta::Carta => tx("qualidade-escolha_uma_coluna_de_medicoes-2"),
+            Ferramenta::Msa => tx("qualidade-escolha_as_colunas_peca_operador"),
+            Ferramenta::Pareto => tx("qualidade-escolha_a_coluna_das_categorias"),
         }
     }
 }
@@ -131,9 +118,11 @@ pub fn subgrupo(p: &Planilha, rotulo: usize) -> Option<usize> {
 /// As categorias da primeira coluna escolhida com a contagem (ou a soma da segunda
 /// coluna, quando ela é de números), da maior para a menor.
 pub fn pareto(p: &Planilha, cols: &[usize]) -> Result<Vec<(String, f64)>, String> {
-    let &cat = cols.first().ok_or("escolha a coluna das categorias")?;
+    let &cat = cols
+        .first()
+        .ok_or(tx("qualidade-escolha_a_coluna_das_categorias-2"))?;
     if cat >= p.colunas.len() {
-        return Err("coluna inexistente".into());
+        return Err(tx("qualidade-coluna_inexistente").into());
     }
     let peso = cols
         .get(1)
@@ -158,7 +147,7 @@ pub fn pareto(p: &Planilha, cols: &[usize]) -> Result<Vec<(String, f64)>, String
         }
     }
     if v.is_empty() {
-        return Err("a coluna das categorias está vazia".into());
+        return Err(tx("qualidade-a_coluna_das_categorias_esta").into());
     }
     v.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     Ok(v)
@@ -317,11 +306,15 @@ pub fn resultado_da_resposta(r: &utsim_troca::Resposta) -> crate::analise::Resul
         let titulo = a.get("titulo").map(texto_json).unwrap_or_default();
         let mut t = Tabela {
             titulo: if titulo.is_empty() {
-                "Indicadores".into()
+                tx("qualidade-indicadores").into()
             } else {
                 titulo.clone()
             },
-            cabecalho: vec!["Indicador".into(), "valor".into(), "nota".into()],
+            cabecalho: vec![
+                tx("qualidade-indicador").into(),
+                "valor".into(),
+                "nota".into(),
+            ],
             linhas: Vec::new(),
         };
         for i in a
@@ -357,8 +350,8 @@ pub fn resultado_da_resposta(r: &utsim_troca::Resposta) -> crate::analise::Resul
                 format!(" ({titulo})")
             };
             out.tabelas.push(Tabela {
-                titulo: format!("Achados{sufixo}"),
-                cabecalho: vec!["Achado".into()],
+                titulo: fx("qualidade-achados", &[("sufixo", vx(&sufixo))]),
+                cabecalho: vec![tx("qualidade-achado").into()],
                 linhas: achados.into_iter().map(|x| vec![x]).collect(),
             });
         }
@@ -369,7 +362,7 @@ pub fn resultado_da_resposta(r: &utsim_troca::Resposta) -> crate::analise::Resul
         }
     }
     out.conclusao = if conclusoes.is_empty() {
-        "o UTSim Qualidade concluiu o estudo".into()
+        tx("qualidade-o_utsim_qualidade_concluiu_o").into()
     } else {
         conclusoes.join("; ")
     };
@@ -378,15 +371,18 @@ pub fn resultado_da_resposta(r: &utsim_troca::Resposta) -> crate::analise::Resul
 
 /// Abre o Qualidade com os argumentos dados (sem esperar).
 pub fn abrir(args: &[String]) -> Result<(), String> {
-    let (exe, dir) = localizar().ok_or(
-        "o UTSim Qualidade não está instalado neste computador: instale pelo launcher do UTSim",
-    )?;
+    let (exe, dir) = localizar().ok_or(tx("qualidade-o_utsim_qualidade_nao_esta"))?;
     std::process::Command::new(&exe)
         .args(args)
         .current_dir(dir)
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("não consegui abrir {}: {e}", exe.display()))
+        .map_err(|e| {
+            fx(
+                "qualidade-nao_consegui_abrir",
+                &[("exe", vx(&exe.display())), ("e", vx(&e))],
+            )
+        })
 }
 
 /// O CSV das colunas para o Qualidade: `;` e vírgula decimal, cabeçalho com os nomes.
@@ -394,7 +390,7 @@ pub fn abrir(args: &[String]) -> Result<(), String> {
 /// e a vírgula dos textos vira espaço (senão o leitor a toma por separador). Linhas em que todas as colunas estão vazias ficam de fora.
 pub fn csv(p: &Planilha, cols: &[usize]) -> Result<String, String> {
     if cols.is_empty() {
-        return Err("escolha ao menos uma coluna".into());
+        return Err(tx("qualidade-escolha_ao_menos_uma_coluna").into());
     }
     let uma = cols.len() == 1;
     let decimal = if uma { "." } else { "," };
@@ -409,7 +405,7 @@ pub fn csv(p: &Planilha, cols: &[usize]) -> Result<String, String> {
             p.colunas
                 .get(c)
                 .map(|x| texto(&x.nome))
-                .ok_or("coluna inexistente")
+                .ok_or(tx("qualidade-coluna_inexistente"))
         })
         .collect::<Result<_, _>>()?;
     t.push_str(&cab.join(";"));

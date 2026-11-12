@@ -2,6 +2,7 @@
 //! PDF: um por análise e um consolidado com as análises escolhidas, com capa, sumário,
 //! origem dos dados, números, conclusão em destaque, tabelas e gráficos.
 
+use crate::texto::{fx, tx, vx};
 use utsim_ferramentas::relatorios::{
     Block, Chart, ChartKind, Cover, Document, Kpi, Template, Tone, html, pdf,
 };
@@ -47,18 +48,18 @@ fn tabela(doc: &mut Document, t: &Tabela) {
 
 fn caixas_tabela(caixas: &[Caixa]) -> Tabela {
     Tabela {
-        titulo: "Boxplot".into(),
+        titulo: tx("relatorio-boxplot").into(),
         cabecalho: [
-            "Variável",
+            tx("relatorio-variavel"),
             "n",
-            "mín.",
-            "bigode inf.",
-            "Q1",
-            "mediana",
-            "Q3",
-            "bigode sup.",
-            "máx.",
-            "atípicos",
+            tx("relatorio-min"),
+            tx("relatorio-bigode_inf"),
+            tx("relatorio-q1"),
+            tx("relatorio-mediana"),
+            tx("relatorio-q3"),
+            tx("relatorio-bigode_sup"),
+            tx("relatorio-max"),
+            tx("relatorio-atipicos"),
         ]
         .map(String::from)
         .to_vec(),
@@ -105,18 +106,26 @@ fn grafico(doc: &mut Document, g: &Grafico) {
             if !esperadas.is_empty() {
                 // Observado e esperado (pela distribuição ajustada) em cada classe.
                 doc.chart(Chart {
-                    title: format!("{titulo}: observado e esperado por classe"),
+                    title: fx(
+                        "relatorio-observado_e_esperado_por_classe",
+                        &[("titulo", vx(&titulo))],
+                    ),
                     bars: true,
                     labels: bordas
                         .windows(2)
-                        .map(|w| format!("{} a {}", fmt(w[0]), fmt(w[1])))
+                        .map(|w| {
+                            fx(
+                                "relatorio-a",
+                                &[("w", vx(&fmt(w[0]))), ("w2", vx(&fmt(w[1])))],
+                            )
+                        })
                         .collect(),
                     series: vec![
                         (
-                            "observado".into(),
+                            tx("relatorio-observado").into(),
                             contagens.iter().map(|&c| c as f64).collect(),
                         ),
-                        ("esperado".into(), esperadas.clone()),
+                        (tx("relatorio-esperado").into(), esperadas.clone()),
                     ],
                     kind: ChartKind::Bars,
                     ..Chart::default()
@@ -126,10 +135,13 @@ fn grafico(doc: &mut Document, g: &Grafico) {
         Grafico::Caixas { titulo, caixas } => {
             // O gerador não desenha caixas: medianas em barras e as medidas em tabela.
             doc.chart(Chart {
-                title: format!("{titulo}: medianas"),
+                title: fx("relatorio-medianas", &[("titulo", vx(&titulo))]),
                 bars: true,
                 labels: caixas.iter().map(|c| c.rotulo.clone()).collect(),
-                series: vec![("mediana".into(), caixas.iter().map(|c| c.mediana).collect())],
+                series: vec![(
+                    tx("relatorio-mediana").into(),
+                    caixas.iter().map(|c| c.mediana).collect(),
+                )],
                 kind: ChartKind::Bars,
                 ..Chart::default()
             });
@@ -140,8 +152,11 @@ fn grafico(doc: &mut Document, g: &Grafico) {
         Grafico::ProbNormal { titulo, pontos, .. } => {
             let (x, z): (Vec<f64>, Vec<f64>) = pontos.iter().copied().unzip();
             doc.chart(Chart {
-                title: format!("{titulo} (escore normal × valor)"),
-                series: vec![("valor".into(), x), ("escore normal".into(), z)],
+                title: fx("relatorio-escore_normal_valor", &[("titulo", vx(&titulo))]),
+                series: vec![
+                    (tx("relatorio-valor_min").into(), x),
+                    (tx("relatorio-escore_normal").into(), z),
+                ],
                 kind: ChartKind::Scatter,
                 ..Chart::default()
             });
@@ -191,42 +206,52 @@ fn secao(doc: &mut Document, it: &Item) {
     let r = it.resultado;
     doc.heading(&reg.titulo);
     doc.kv(vec![
-        ("Análise".into(), reg.pedido.tipo.titulo().into()),
-        ("Planilha".into(), reg.planilha_nome.clone()),
-        ("Colunas".into(), reg.pedido.colunas_usadas().join(", ")),
-        ("Origem dos dados".into(), reg.origem.clone()),
         (
-            "SHA-256 dos dados".into(),
+            tx("relatorio-analise").into(),
+            reg.pedido.tipo.titulo().into(),
+        ),
+        (tx("relatorio-planilha").into(), reg.planilha_nome.clone()),
+        (
+            tx("relatorio-colunas").into(),
+            reg.pedido.colunas_usadas().join(", "),
+        ),
+        (tx("relatorio-origem_dos_dados").into(), reg.origem.clone()),
+        (
+            tx("relatorio-sha_256_dos_dados").into(),
             reg.planilha_hash
                 .get(..16)
                 .unwrap_or(&reg.planilha_hash)
                 .to_string(),
         ),
-        ("Autor".into(), reg.autor.clone()),
-        ("Data".into(), reg.data.clone()),
+        (tx("relatorio-autor").into(), reg.autor.clone()),
+        (tx("relatorio-data").into(), reg.data.clone()),
     ]);
     if !r.conclusao.is_empty() {
-        let tom = if r.conclusao.contains("há evidência") || r.conclusao.contains("significativ")
+        let tom = if r.conclusao.contains(tx("relatorio-ha_evidencia"))
+            || r.conclusao.contains("significativ")
         {
             Tone::Ok
         } else {
             Tone::Info
         };
-        doc.callout(tom, "Conclusão", &r.conclusao);
+        doc.callout(tom, tx("relatorio-conclusao"), &r.conclusao);
     }
     match &r.proposta {
         Some(Proposta::Dist { familia, ron }) => doc.callout(
             Tone::Info,
-            "Proposta para o modelo",
-            &format!(
-                "Distribuição {familia} para o campo do nó: {ron}. Só vai ao modelo quando \
-                 aplicada e gravada no UTSim Estatística (com a trava do modelo)."
+            tx("relatorio-proposta_para_o_modelo"),
+            &fx(
+                "relatorio-distribuicao_para_o_campo_do",
+                &[("familia", vx(&familia)), ("ron", vx(&ron))],
             ),
         ),
         Some(Proposta::Replicacoes(n)) => doc.callout(
             Tone::Info,
-            "Proposta para o modelo",
-            &format!("run.replications = {n} (aplicada só quando confirmada, com a trava)."),
+            tx("relatorio-proposta_para_o_modelo"),
+            &fx(
+                "relatorio-run_replications_aplicada_so_quando",
+                &[("n", vx(&n))],
+            ),
         ),
         None => doc,
     };
@@ -234,9 +259,16 @@ fn secao(doc: &mut Document, it: &Item) {
         .valores
         .iter()
         .filter(|(l, _)| {
-            ["valor-p", "média", "R²", "n", "F", "t"]
-                .iter()
-                .any(|k| l == k)
+            [
+                "valor-p",
+                "média",
+                tx("relatorio-r2"),
+                "n",
+                tx("relatorio-f"),
+                "t",
+            ]
+            .iter()
+            .any(|k| l == k)
         })
         .take(4)
         .map(|(l, v)| Kpi {
@@ -250,8 +282,8 @@ fn secao(doc: &mut Document, it: &Item) {
     }
     if !r.valores.is_empty() {
         doc.blocks.push(Block::Table {
-            name: "Valores".into(),
-            header: vec!["Medida".into(), "Valor".into()],
+            name: tx("relatorio-valores").into(),
+            header: vec![tx("relatorio-medida").into(), tx("relatorio-valor").into()],
             rows: r
                 .valores
                 .iter()
@@ -267,7 +299,11 @@ fn secao(doc: &mut Document, it: &Item) {
         grafico(doc, g);
     }
     if !r.avisos.is_empty() {
-        doc.callout(Tone::Warn, "Observações", &r.avisos.join(". "));
+        doc.callout(
+            Tone::Warn,
+            tx("relatorio-observacoes"),
+            &r.avisos.join(". "),
+        );
     }
 }
 
@@ -277,10 +313,22 @@ pub fn documento(it: &Item, unidade: &str) -> Document {
     let mut doc = Document::new(&reg.titulo, crate::TITULO);
     doc.cover = Some(capa(
         &reg.titulo,
-        &format!("{} · unidade {unidade}", reg.pedido.tipo.titulo()),
+        &fx(
+            "relatorio-unidade",
+            &[
+                ("titulo", vx(&reg.pedido.tipo.titulo())),
+                ("unidade", vx(&unidade)),
+            ],
+        ),
         &reg.autor,
         &reg.data,
-        &format!("{} · planilha {}", reg.origem, reg.planilha_nome),
+        &fx(
+            "relatorio-planilha-2",
+            &[
+                ("origem", vx(&reg.origem)),
+                ("planilha_nome", vx(&reg.planilha_nome)),
+            ],
+        ),
     ));
     secao(&mut doc, it);
     doc
@@ -303,16 +351,23 @@ pub fn consolidado(
     };
     doc.cover = Some(capa(
         titulo,
-        &format!("{} análise(s) · unidade {unidade}", itens.len()),
+        &fx(
+            "relatorio-analise_s_unidade",
+            &[("itens", vx(&itens.len())), ("unidade", vx(&unidade))],
+        ),
         autor,
         data,
         &origens.join("; "),
     ));
     doc.toc = true;
-    doc.heading("Resumo");
+    doc.heading(tx("relatorio-resumo"));
     doc.table(
-        "Análises",
-        &["Análise", "Planilha", "Conclusão"],
+        tx("relatorio-analises"),
+        &[
+            tx("relatorio-analise"),
+            tx("relatorio-planilha"),
+            tx("relatorio-conclusao"),
+        ],
         itens
             .iter()
             .map(|i| {
@@ -339,7 +394,10 @@ pub fn modelo() -> Template {
     Template {
         company: crate::TITULO.into(),
         colour: crate::COR.into(),
-        footer: format!("{} · relatório gerado pelo próprio programa", crate::TITULO),
+        footer: fx(
+            "relatorio-relatorio_gerado_pelo_proprio_programa",
+            &[("crate", vx(&crate::TITULO))],
+        ),
         ..Template::default()
     }
 }

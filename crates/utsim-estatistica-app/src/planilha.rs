@@ -5,6 +5,7 @@
 //! Uma célula guarda o texto digitado ou importado. O tipo da coluna diz como lê-lo: numa
 //! coluna de números, `1,5` e `1.5` valem 1,5, e uma célula vazia é um valor ausente.
 
+use crate::texto::{fx, tx, vx};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -27,9 +28,9 @@ impl Tipo {
 
     pub fn nome(self) -> &'static str {
         match self {
-            Tipo::Numero => "número",
-            Tipo::Texto => "texto",
-            Tipo::Data => "data",
+            Tipo::Numero => tx("planilha-numero"),
+            Tipo::Texto => tx("planilha-texto"),
+            Tipo::Data => tx("planilha-data"),
         }
     }
 }
@@ -62,24 +63,30 @@ pub enum Origem {
 impl Origem {
     pub fn texto(&self) -> String {
         match self {
-            Origem::Manual => "Manual".into(),
-            Origem::Importado { arquivo, hash } => {
-                format!("Importado de {arquivo} (SHA-256 {})", curto(hash))
-            }
+            Origem::Manual => tx("planilha-manual").into(),
+            Origem::Importado { arquivo, hash } => fx(
+                "planilha-importado_de_sha_256",
+                &[("arquivo", vx(&arquivo)), ("hash", vx(&curto(hash)))],
+            ),
             Origem::Simulado {
                 modelo,
                 detalhe,
                 hash,
-            } if !hash.is_empty() => {
-                format!(
-                    "Simulado: {modelo}, {detalhe} (SHA-256 do modelo {})",
-                    curto(hash)
-                )
-            }
+            } if !hash.is_empty() => fx(
+                "planilha-simulado_sha_256_do_modelo",
+                &[
+                    ("modelo", vx(&modelo)),
+                    ("detalhe", vx(&detalhe)),
+                    ("hash", vx(&curto(hash))),
+                ],
+            ),
             Origem::Simulado {
                 modelo, detalhe, ..
-            } => format!("Simulado: {modelo}, {detalhe}"),
-            Origem::Real { detalhe } => format!("Real: {detalhe}"),
+            } => fx(
+                "planilha-simulado",
+                &[("modelo", vx(&modelo)), ("detalhe", vx(&detalhe))],
+            ),
+            Origem::Real { detalhe } => fx("planilha-real", &[("detalhe", vx(&detalhe))]),
         }
     }
 }
@@ -167,7 +174,7 @@ pub fn inferir(celulas: &[String]) -> Tipo {
     }
 }
 
-/// Um número para mostrar: até 6 algarismos significativos, vírgula decimal.
+/// Um número para mostrar: até 6 algarismos significativos, com a marca decimal da língua.
 pub fn fmt(v: f64) -> String {
     if v.is_nan() {
         return "—".into();
@@ -190,7 +197,8 @@ pub fn fmt(v: f64) -> String {
             s
         }
     };
-    s.replace('.', ",")
+    // A marca decimal da língua (vírgula em todas menos no inglês).
+    utsim_idiomas::marca_decimal(&s)
 }
 
 /// Operador de uma condição do subconjunto.
@@ -224,7 +232,7 @@ impl Operador {
             Operador::MenorIgual => "≤",
             Operador::Maior => ">",
             Operador::MaiorIgual => "≥",
-            Operador::Contem => "contém",
+            Operador::Contem => tx("planilha-contem"),
         }
     }
 }
@@ -237,7 +245,13 @@ impl Planilha {
             nome: nome.to_string(),
             origem: Origem::Manual,
             colunas: (1..=3)
-                .map(|i| Coluna::nova(&format!("C{i}"), Tipo::Numero, vec![String::new(); linhas]))
+                .map(|i| {
+                    Coluna::nova(
+                        &format!("C{}", i),
+                        Tipo::Numero,
+                        vec![String::new(); linhas],
+                    )
+                })
                 .collect(),
         }
     }
@@ -370,17 +384,17 @@ impl Planilha {
     pub fn renomear(&mut self, col: usize, nome: &str) -> Result<(), String> {
         let nome = nome.trim();
         if nome.is_empty() {
-            return Err("o nome da coluna não pode ficar vazio".into());
+            return Err(tx("planilha-o_nome_da_coluna_nao").into());
         }
         if self.indice(nome).is_some_and(|i| i != col) {
-            return Err(format!("já existe uma coluna '{nome}'"));
+            return Err(fx("planilha-ja_existe_uma_coluna", &[("nome", vx(&nome))]));
         }
         match self.colunas.get_mut(col) {
             Some(c) => {
                 c.nome = nome.to_string();
                 Ok(())
             }
-            None => Err("coluna inexistente".into()),
+            None => Err(tx("planilha-coluna_inexistente").into()),
         }
     }
 
@@ -418,13 +432,16 @@ impl Planilha {
     /// o nome da coluna de onde cada valor veio. Devolve os índices das duas colunas novas.
     pub fn empilhar(&mut self, cols: &[usize], nome: &str) -> Result<(usize, usize), String> {
         if cols.len() < 2 {
-            return Err("escolha ao menos duas colunas para empilhar".into());
+            return Err(tx("planilha-escolha_ao_menos_duas_colunas").into());
         }
         let mut valores = Vec::new();
         let mut rotulos = Vec::new();
         let mut tipo = None;
         for &c in cols {
-            let col = self.colunas.get(c).ok_or("coluna inexistente")?;
+            let col = self
+                .colunas
+                .get(c)
+                .ok_or(tx("planilha-coluna_inexistente"))?;
             tipo = match tipo {
                 None => Some(col.tipo),
                 Some(t) if t == col.tipo => Some(t),
@@ -438,13 +455,13 @@ impl Planilha {
             }
         }
         let nome = if nome.trim().is_empty() {
-            "Empilhado"
+            tx("planilha-empilhado")
         } else {
             nome
         };
         let v = self.acrescentar(Coluna::nova(nome, tipo.unwrap_or_default(), valores));
         let r = self.acrescentar(Coluna::nova(
-            &format!("{nome} rótulo"),
+            &fx("planilha-rotulo", &[("nome", vx(&nome))]),
             Tipo::Texto,
             rotulos,
         ));
@@ -457,13 +474,13 @@ impl Planilha {
         let vcol = self
             .colunas
             .get(valor)
-            .ok_or("coluna de valores inexistente")?;
+            .ok_or(tx("planilha-coluna_de_valores_inexistente"))?;
         let gcol = self
             .colunas
             .get(grupo)
-            .ok_or("coluna de grupos inexistente")?;
+            .ok_or(tx("planilha-coluna_de_grupos_inexistente"))?;
         if valor == grupo {
-            return Err("a coluna de valores e a de grupos precisam ser diferentes".into());
+            return Err(tx("planilha-a_coluna_de_valores_e").into());
         }
         let mut rotulos: Vec<String> = Vec::new();
         let mut por: Vec<Vec<String>> = Vec::new();
@@ -483,7 +500,7 @@ impl Planilha {
             por[i].push(v.clone());
         }
         if rotulos.is_empty() {
-            return Err("não há pares de valor e grupo preenchidos".into());
+            return Err(tx("planilha-nao_ha_pares_de_valor").into());
         }
         let (base, tipo) = (vcol.nome.clone(), vcol.tipo);
         Ok(rotulos
@@ -501,7 +518,10 @@ impl Planilha {
         codigos: &[(String, String)],
         nome: &str,
     ) -> Result<usize, String> {
-        let c = self.colunas.get(col).ok_or("coluna inexistente")?;
+        let c = self
+            .colunas
+            .get(col)
+            .ok_or(tx("planilha-coluna_inexistente"))?;
         let cel: Vec<String> = c
             .celulas
             .iter()
@@ -517,7 +537,7 @@ impl Planilha {
             .collect();
         let tipo = inferir(&cel);
         let nome = if nome.trim().is_empty() {
-            format!("{} codificada", c.nome)
+            fx("planilha-codificada", &[("nome", vx(&c.nome))])
         } else {
             nome.to_string()
         };
@@ -550,7 +570,7 @@ impl Planilha {
     /// Subconjunto: uma planilha nova só com as linhas que passam na condição.
     pub fn subconjunto(&self, col: usize, op: Operador, valor: &str) -> Result<Planilha, String> {
         if col >= self.colunas.len() {
-            return Err("coluna inexistente".into());
+            return Err(tx("planilha-coluna_inexistente").into());
         }
         let manter: Vec<usize> = (0..self.linhas())
             .filter(|&l| self.passa(l, col, op, valor))
@@ -620,7 +640,7 @@ impl Planilha {
             .map(|x| x.map(|x| format!("{x}")).unwrap_or_default())
             .collect();
         let nome = if nome.trim().is_empty() {
-            "Calculada".to_string()
+            tx("planilha-calculada").to_string()
         } else {
             nome.trim().to_string()
         };
@@ -647,7 +667,7 @@ impl Planilha {
                 // Um cabeçalho que parece número seria lido como dado.
                 let n = limpa(&c.nome);
                 if n.trim().is_empty() || numero(&n).is_some() {
-                    format!("coluna {n}")
+                    fx("planilha-coluna", &[("n", vx(&n))])
                 } else {
                     n
                 }

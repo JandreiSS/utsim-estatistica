@@ -8,6 +8,7 @@
 //!
 //! Capacidade, cartas e MSA não estão aqui: abrem no UTSim Qualidade (decisão D3).
 
+use crate::texto::{fx, tx, vx};
 use serde::{Deserialize, Serialize};
 use utsim_lss_core::analises::{self, Outcome, Recipe, Table};
 use utsim_stats::correlation::CorrelationMatrix;
@@ -17,7 +18,10 @@ use utsim_stats::{anova2, hypothesis, power, regression};
 use crate::planilha::{Planilha, Tipo as TipoColuna, fmt};
 
 /// Rótulo do campo da coluna das replicações (comparar cenários).
-pub const REPLICACAO: &str = "Replicação";
+/// Rótulo do campo da coluna das replicações, na língua de agora.
+pub fn rotulo_replicacao() -> &'static str {
+    tx("analise-replicacao")
+}
 
 /// Nível de confiança dos intervalos e testes.
 pub const NIVEL: f64 = analises::LEVEL;
@@ -40,15 +44,15 @@ pub enum Grupo {
 impl Grupo {
     pub fn nome(self) -> &'static str {
         match self {
-            Grupo::Basica => "Estatística básica",
-            Grupo::Anova => "ANOVA",
-            Grupo::NaoParametrica => "Não paramétricos",
-            Grupo::Tabelas => "Tabelas",
-            Grupo::Regressao => "Regressão e correlação",
-            Grupo::Poder => "Poder e tamanho de amostra",
-            Grupo::Simulacao => "Simulação",
-            Grupo::Graficos => "Gráficos",
-            Grupo::Doe => "DOE",
+            Grupo::Basica => tx("analise-estatistica_basica"),
+            Grupo::Anova => tx("analise-anova"),
+            Grupo::NaoParametrica => tx("analise-nao_parametricos"),
+            Grupo::Tabelas => tx("analise-tabelas"),
+            Grupo::Regressao => tx("analise-regressao_e_correlacao"),
+            Grupo::Poder => tx("analise-poder_e_tamanho_de_amostra"),
+            Grupo::Simulacao => tx("analise-simulacao"),
+            Grupo::Graficos => tx("analise-graficos"),
+            Grupo::Doe => tx("analise-doe"),
         }
     }
 }
@@ -183,35 +187,35 @@ impl Tipo {
 
     pub fn titulo(self) -> &'static str {
         match self {
-            Tipo::Descritiva => "Estatística descritiva",
-            Tipo::Normalidade => "Teste de normalidade (Anderson-Darling)",
-            Tipo::TUma => "Teste t de uma amostra",
-            Tipo::TDuas => "Teste t de duas amostras",
-            Tipo::TPareado => "Teste t pareado",
-            Tipo::Proporcao => "Teste de uma proporção",
-            Tipo::DuasProporcoes => "Teste de duas proporções",
-            Tipo::Variancias => "Igualdade de variâncias (Levene e Bartlett)",
-            Tipo::Anova => "ANOVA de um fator com Tukey",
-            Tipo::AnovaDois => "ANOVA de dois fatores",
-            Tipo::MannWhitney => "Mann-Whitney",
-            Tipo::Wilcoxon => "Wilcoxon pareado",
-            Tipo::KruskalWallis => "Kruskal-Wallis",
-            Tipo::Mood => "Mediana de Mood",
-            Tipo::Friedman => "Friedman",
-            Tipo::QuiQuadrado => "Qui-quadrado de independência",
-            Tipo::Regressao => "Regressão linear",
-            Tipo::Correlacao => "Correlação",
-            Tipo::Poder => "Poder e tamanho de amostra",
-            Tipo::Histograma => "Histograma",
-            Tipo::Boxplot => "Boxplot",
-            Tipo::ProbNormal => "Gráfico de probabilidade normal",
-            Tipo::Dispersao => "Gráfico de dispersão",
-            Tipo::Equivalencia => "Equivalência (TOST)",
-            Tipo::Cenarios => "Comparar cenários",
-            Tipo::Precisao => "Precisão e replicações necessárias",
-            Tipo::AjusteDistribuicao => "Ajuste de distribuição",
-            Tipo::Superficie => "Analisar superfície de resposta",
-            Tipo::Desejabilidade => "Otimizar respostas (desejabilidade)",
+            Tipo::Descritiva => tx("analise-estatistica_descritiva"),
+            Tipo::Normalidade => tx("analise-teste_de_normalidade_anderson_darling"),
+            Tipo::TUma => tx("analise-teste_t_de_uma_amostra"),
+            Tipo::TDuas => tx("analise-teste_t_de_duas_amostras"),
+            Tipo::TPareado => tx("analise-teste_t_pareado"),
+            Tipo::Proporcao => tx("analise-teste_de_uma_proporcao"),
+            Tipo::DuasProporcoes => tx("analise-teste_de_duas_proporcoes"),
+            Tipo::Variancias => tx("analise-igualdade_de_variancias_levene_e"),
+            Tipo::Anova => tx("analise-anova_de_um_fator_com"),
+            Tipo::AnovaDois => tx("analise-anova_de_dois_fatores"),
+            Tipo::MannWhitney => tx("analise-mann_whitney"),
+            Tipo::Wilcoxon => tx("analise-wilcoxon_pareado"),
+            Tipo::KruskalWallis => tx("analise-kruskal_wallis"),
+            Tipo::Mood => tx("analise-mediana_de_mood"),
+            Tipo::Friedman => tx("analise-friedman"),
+            Tipo::QuiQuadrado => tx("analise-qui_quadrado_de_independencia"),
+            Tipo::Regressao => tx("analise-regressao_linear"),
+            Tipo::Correlacao => tx("analise-correlacao"),
+            Tipo::Poder => tx("analise-poder_e_tamanho_de_amostra"),
+            Tipo::Histograma => tx("analise-histograma"),
+            Tipo::Boxplot => tx("analise-boxplot"),
+            Tipo::ProbNormal => tx("analise-grafico_de_probabilidade_normal"),
+            Tipo::Dispersao => tx("analise-grafico_de_dispersao"),
+            Tipo::Equivalencia => tx("analise-equivalencia_tost"),
+            Tipo::Cenarios => tx("analise-comparar_cenarios"),
+            Tipo::Precisao => tx("analise-precisao_e_replicacoes_necessarias"),
+            Tipo::AjusteDistribuicao => tx("analise-ajuste_de_distribuicao"),
+            Tipo::Superficie => tx("analise-analisar_superficie_de_resposta"),
+            Tipo::Desejabilidade => tx("analise-otimizar_respostas_desejabilidade"),
         }
     }
 
@@ -245,98 +249,136 @@ impl Tipo {
 
     pub fn campos(self) -> Vec<Campo> {
         match self {
-            Tipo::Descritiva => vec![colunas("Variáveis", 1)],
-            Tipo::Normalidade | Tipo::Histograma | Tipo::ProbNormal => vec![coluna("Variável")],
-            Tipo::TUma => vec![coluna("Amostra"), numero("Média de referência (μ₀)", 0.0)],
-            Tipo::TDuas => vec![
-                coluna("Amostra 1"),
-                coluna("Amostra 2"),
-                opcao("Variâncias", &["diferentes (Welch)", "iguais (combinada)"]),
+            Tipo::Descritiva => vec![colunas(tx("analise-variaveis"), 1)],
+            Tipo::Normalidade | Tipo::Histograma | Tipo::ProbNormal => {
+                vec![coluna(tx("analise-variavel"))]
+            }
+            Tipo::TUma => vec![
+                coluna(tx("analise-amostra")),
+                numero(tx("analise-media_de_referencia_0"), 0.0),
             ],
-            Tipo::TPareado | Tipo::Wilcoxon => vec![coluna("Antes"), coluna("Depois")],
-            Tipo::MannWhitney => vec![coluna("Amostra 1"), coluna("Amostra 2")],
+            Tipo::TDuas => vec![
+                coluna(tx("analise-amostra_1")),
+                coluna(tx("analise-amostra_2")),
+                opcao(
+                    tx("analise-variancias"),
+                    &["analise-diferentes_welch", "analise-iguais_combinada"],
+                ),
+            ],
+            Tipo::TPareado | Tipo::Wilcoxon => {
+                vec![coluna(tx("analise-antes")), coluna(tx("analise-depois"))]
+            }
+            Tipo::MannWhitney => vec![
+                coluna(tx("analise-amostra_1")),
+                coluna(tx("analise-amostra_2")),
+            ],
             Tipo::Proporcao => vec![
-                numero("Eventos (x)", 10.0),
-                numero("Tamanho da amostra (n)", 100.0),
-                numero("Proporção de referência (p₀)", 0.5),
+                numero(tx("analise-eventos_x"), 10.0),
+                numero(tx("analise-tamanho_da_amostra_n"), 100.0),
+                numero(tx("analise-proporcao_de_referencia_p0"), 0.5),
             ],
             Tipo::DuasProporcoes => vec![
-                numero("Eventos da amostra 1 (x₁)", 10.0),
-                numero("Tamanho da amostra 1 (n₁)", 100.0),
-                numero("Eventos da amostra 2 (x₂)", 20.0),
-                numero("Tamanho da amostra 2 (n₂)", 100.0),
+                numero(tx("analise-eventos_da_amostra_1_x1"), 10.0),
+                numero(tx("analise-tamanho_da_amostra_1_n1"), 100.0),
+                numero(tx("analise-eventos_da_amostra_2_x2"), 20.0),
+                numero(tx("analise-tamanho_da_amostra_2_n2"), 100.0),
             ],
             Tipo::Variancias | Tipo::Anova | Tipo::KruskalWallis | Tipo::Mood => {
-                vec![coluna("Valores"), grupo("Grupos")]
+                vec![coluna(tx("analise-valores")), grupo(tx("analise-grupos"))]
             }
-            Tipo::AnovaDois => vec![coluna("Resposta"), grupo("Fator A"), grupo("Fator B")],
-            Tipo::Friedman => vec![coluna("Valores"), grupo("Tratamento"), grupo("Bloco")],
-            Tipo::QuiQuadrado => vec![grupo("Variável das linhas"), grupo("Variável das colunas")],
-            Tipo::Regressao => vec![coluna("Resposta (y)"), colunas("Preditores (x)", 1)],
+            Tipo::AnovaDois => vec![
+                coluna(tx("analise-resposta")),
+                grupo(tx("analise-fator_a")),
+                grupo(tx("analise-fator_b")),
+            ],
+            Tipo::Friedman => vec![
+                coluna(tx("analise-valores")),
+                grupo(tx("analise-tratamento")),
+                grupo(tx("analise-bloco")),
+            ],
+            Tipo::QuiQuadrado => vec![
+                grupo(tx("analise-variavel_das_linhas")),
+                grupo(tx("analise-variavel_das_colunas")),
+            ],
+            Tipo::Regressao => vec![
+                coluna(tx("analise-resposta_y")),
+                colunas(tx("analise-preditores_x"), 1),
+            ],
             Tipo::Correlacao => vec![
-                colunas("Variáveis", 2),
-                opcao("Coeficiente", &["Pearson", "Spearman"]),
+                colunas(tx("analise-variaveis"), 2),
+                opcao(
+                    tx("analise-coeficiente"),
+                    &["analise-pearson", "analise-spearman"],
+                ),
             ],
             Tipo::Poder => vec![
                 opcao(
-                    "Comparação",
-                    &["uma média", "duas médias", "duas proporções"],
-                ),
-                numero("Diferença a detectar (ou p₁)", 1.0),
-                numero("Desvio-padrão (ou p₂)", 1.0),
-                numero("Poder desejado", 0.8),
-                numero("Significância (α)", 0.05),
-            ],
-            Tipo::Boxplot => vec![colunas("Variáveis", 1)],
-            Tipo::Dispersao => vec![coluna("X"), coluna("Y")],
-            Tipo::Equivalencia => vec![
-                coluna("Amostra 1"),
-                coluna("Amostra 2"),
-                opcao(
-                    "Comparação",
+                    tx("analise-comparacao"),
                     &[
-                        "duas amostras (Welch)",
-                        "pareada (amostra 1 − amostra 2)",
-                        "só a amostra 1 contra μ₀",
+                        "analise-uma_media",
+                        "analise-duas_medias",
+                        "analise-duas_proporcoes",
                     ],
                 ),
-                numero("Limite inferior da diferença", -1.0),
-                numero("Limite superior da diferença", 1.0),
-                numero("μ₀ (só para uma amostra)", 0.0),
-                numero("Significância (α)", 0.05),
+                numero(tx("analise-diferenca_a_detectar_ou_p1"), 1.0),
+                numero(tx("analise-desvio_padrao_ou_p2"), 1.0),
+                numero(tx("analise-poder_desejado"), 0.8),
+                numero(tx("analise-significancia"), 0.05),
             ],
-            Tipo::Cenarios => vec![coluna("Resposta"), grupo("Cenário"), coluna(REPLICACAO)],
-            Tipo::Precisao => vec![
-                colunas("Indicadores (uma linha por replicação)", 1),
+            Tipo::Boxplot => vec![colunas(tx("analise-variaveis"), 1)],
+            Tipo::Dispersao => vec![coluna(tx("analise-x")), coluna(tx("analise-y"))],
+            Tipo::Equivalencia => vec![
+                coluna(tx("analise-amostra_1")),
+                coluna(tx("analise-amostra_2")),
                 opcao(
-                    "Meia-largura desejada",
-                    &["relativa à média (%)", "absoluta"],
+                    tx("analise-comparacao"),
+                    &[
+                        "analise-duas_amostras_welch",
+                        "analise-pareada_amostra_1_amostra_2",
+                        "analise-so_a_amostra_1_contra",
+                    ],
                 ),
-                numero("Valor da meia-largura", 5.0),
-                numero("Confiança", NIVEL),
+                numero(tx("analise-limite_inferior_da_diferenca"), -1.0),
+                numero(tx("analise-limite_superior_da_diferenca"), 1.0),
+                numero(tx("analise-0_so_para_uma_amostra"), 0.0),
+                numero(tx("analise-significancia"), 0.05),
+            ],
+            Tipo::Cenarios => vec![
+                coluna(tx("analise-resposta")),
+                grupo(tx("analise-cenario")),
+                coluna(rotulo_replicacao()),
+            ],
+            Tipo::Precisao => vec![
+                colunas(tx("analise-indicadores_uma_linha_por_replicacao"), 1),
+                opcao(
+                    tx("analise-meia_largura_desejada"),
+                    &["analise-relativa_a_media", "analise-absoluta"],
+                ),
+                numero(tx("analise-valor_da_meia_largura"), 5.0),
+                numero(tx("analise-confianca"), NIVEL),
             ],
             Tipo::Superficie => vec![
-                coluna("Resposta"),
-                colunas("Fatores (codificados)", 1),
-                opcao("Modelo", &crate::doe::MODELOS),
+                coluna(tx("analise-resposta")),
+                colunas(tx("analise-fatores_codificados"), 1),
+                opcao(tx("analise-modelo"), &crate::doe::MODELOS),
             ],
             Tipo::Desejabilidade => {
                 let mut v = vec![
-                    colunas("Fatores (codificados)", 1),
-                    colunas("Respostas (uma ou duas)", 1),
+                    colunas(tx("analise-fatores_codificados"), 1),
+                    colunas(tx("analise-respostas_uma_ou_duas"), 1),
                 ];
                 for (o, i, a, s) in [
                     (
-                        "Objetivo da resposta 1",
-                        "Limite inferior 1",
-                        "Alvo 1 (só no objetivo alvo)",
-                        "Limite superior 1",
+                        tx("analise-objetivo_da_resposta_1"),
+                        tx("analise-limite_inferior_1"),
+                        tx("analise-alvo_1_so_no_objetivo"),
+                        tx("analise-limite_superior_1"),
                     ),
                     (
-                        "Objetivo da resposta 2",
-                        "Limite inferior 2",
-                        "Alvo 2 (só no objetivo alvo)",
-                        "Limite superior 2",
+                        tx("analise-objetivo_da_resposta_2"),
+                        tx("analise-limite_inferior_2"),
+                        tx("analise-alvo_2_so_no_objetivo"),
+                        tx("analise-limite_superior_2"),
                     ),
                 ] {
                     v.push(opcao(o, &crate::doe::OBJETIVOS));
@@ -347,10 +389,15 @@ impl Tipo {
                 v
             }
             Tipo::AjusteDistribuicao => vec![
-                coluna("Dados"),
+                coluna(tx("analise-dados")),
                 opcao(
-                    "Critério",
-                    &["AIC", "BIC", "Kolmogorov-Smirnov", "Anderson-Darling"],
+                    tx("analise-criterio"),
+                    &[
+                        "analise-aic",
+                        "analise-bic",
+                        "analise-kolmogorov_smirnov",
+                        "analise-anderson_darling",
+                    ],
                 ),
             ],
         }
@@ -400,7 +447,7 @@ impl Pedido {
             .campos()
             .iter()
             .map(|c| match c.tipo {
-                TipoCampo::Coluna { numerica: true } if c.rotulo == REPLICACAO => {
+                TipoCampo::Coluna { numerica: true } if c.rotulo == rotulo_replicacao() => {
                     Valor::Coluna(replicacao.clone().or_else(|| numericas.last().cloned()))
                 }
                 TipoCampo::Coluna { numerica: true } => {
@@ -485,44 +532,58 @@ impl Pedido {
     pub fn validar(&self, p: &Planilha) -> Result<(), String> {
         let campos = self.tipo.campos();
         if campos.len() != self.valores.len() {
-            return Err("pedido incompleto".into());
+            return Err(tx("analise-pedido_incompleto").into());
         }
         for (c, v) in campos.iter().zip(&self.valores) {
             match (c.tipo, v) {
                 (TipoCampo::Coluna { numerica }, Valor::Coluna(nome)) => {
-                    let nome = nome
-                        .as_deref()
-                        .ok_or_else(|| format!("escolha a coluna de '{}'", c.rotulo))?;
-                    let i = p
-                        .indice(nome)
-                        .ok_or_else(|| format!("a coluna '{nome}' não existe mais na planilha"))?;
+                    let nome = nome.as_deref().ok_or_else(|| {
+                        fx("analise-escolha_a_coluna_de", &[("rotulo", vx(&c.rotulo))])
+                    })?;
+                    let i = p.indice(nome).ok_or_else(|| {
+                        fx("analise-a_coluna_nao_existe_mais", &[("nome", vx(&nome))])
+                    })?;
                     if numerica && p.colunas[i].tipo != TipoColuna::Numero {
-                        return Err(format!(
-                            "'{}' pede uma coluna de números, e '{nome}' é de {}",
-                            c.rotulo,
-                            p.colunas[i].tipo.nome()
+                        return Err(fx(
+                            "analise-pede_uma_coluna_de_numeros",
+                            &[
+                                ("rotulo", vx(&c.rotulo)),
+                                ("nome", vx(&nome)),
+                                ("nome2", vx(&p.colunas[i].tipo.nome())),
+                            ],
                         ));
                     }
                 }
                 (TipoCampo::Colunas { minimo }, Valor::Colunas(l)) => {
                     if l.len() < minimo {
-                        return Err(format!("'{}' pede ao menos {minimo} coluna(s)", c.rotulo));
+                        return Err(fx(
+                            "analise-pede_ao_menos_coluna_s",
+                            &[("rotulo", vx(&c.rotulo)), ("minimo", vx(&minimo))],
+                        ));
                     }
                     for nome in l {
                         let i = p.indice(nome).ok_or_else(|| {
-                            format!("a coluna '{nome}' não existe mais na planilha")
+                            fx("analise-a_coluna_nao_existe_mais", &[("nome", vx(&nome))])
                         })?;
                         if p.colunas[i].tipo != TipoColuna::Numero {
-                            return Err(format!("'{nome}' não é uma coluna de números"));
+                            return Err(fx("analise-nao_e_uma_coluna_de", &[("nome", vx(&nome))]));
                         }
                     }
                 }
                 (TipoCampo::Numero { .. }, Valor::Numero(x)) if x.is_finite() => {}
                 (TipoCampo::Numero { .. }, Valor::Numero(_)) => {
-                    return Err(format!("'{}' precisa de um número", c.rotulo));
+                    return Err(fx(
+                        "analise-precisa_de_um_numero",
+                        &[("rotulo", vx(&c.rotulo))],
+                    ));
                 }
                 (TipoCampo::Opcao { opcoes }, Valor::Opcao(k)) if *k < opcoes.len() => {}
-                _ => return Err(format!("valor inválido em '{}'", c.rotulo)),
+                _ => {
+                    return Err(fx(
+                        "analise-valor_invalido_em",
+                        &[("rotulo", vx(&c.rotulo))],
+                    ));
+                }
             }
         }
         Ok(())
@@ -661,7 +722,7 @@ impl Resultado {
 
 fn indice(p: &Planilha, nome: &str) -> Result<usize, String> {
     p.indice(nome)
-        .ok_or_else(|| format!("a coluna '{nome}' não existe"))
+        .ok_or_else(|| fx("analise-a_coluna_nao_existe", &[("nome", vx(&nome))]))
 }
 
 /// Os valores de `valor` separados pelos rótulos de `grupo` (rótulos em ordem, vazios fora),
@@ -782,7 +843,10 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     pedido.validar(p)?;
     let tabela = Table::parse(&p.texto_tabela());
     let col = |k: usize| -> Result<usize, String> {
-        indice(p, pedido.coluna(k).ok_or("coluna não escolhida")?)
+        indice(
+            p,
+            pedido.coluna(k).ok_or(tx("analise-coluna_nao_escolhida"))?,
+        )
     };
     let receita =
         |r: Recipe| -> Result<Resultado, String> { analises::run(&r, &tabela).map(Resultado::de) };
@@ -791,18 +855,18 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         Tipo::Descritiva => {
             let nomes = pedido.lista(0);
             let mut t = Tabela {
-                titulo: "Resumo".into(),
+                titulo: tx("analise-resumo").into(),
                 cabecalho: [
-                    "Variável",
+                    tx("analise-variavel"),
                     "n",
-                    "ausentes",
-                    "média",
-                    "desvio",
-                    "mín.",
-                    "Q1",
-                    "mediana",
-                    "Q3",
-                    "máx.",
+                    tx("analise-ausentes"),
+                    tx("analise-media"),
+                    tx("analise-desvio"),
+                    tx("analise-min"),
+                    tx("analise-q1"),
+                    tx("analise-mediana"),
+                    tx("analise-q3"),
+                    tx("analise-max"),
                 ]
                 .map(String::from)
                 .to_vec(),
@@ -813,7 +877,7 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
                 let i = indice(p, nome)?;
                 let xs = p.valores(i);
                 let d = descriptive::describe(&xs, NIVEL, QuantileMethod::default())
-                    .ok_or_else(|| format!("'{nome}' não tem valores"))?;
+                    .ok_or_else(|| fx("analise-nao_tem_valores", &[("nome", vx(&nome))]))?;
                 let ausentes = p.numeros(i).iter().filter(|v| v.is_none()).count();
                 t.linhas.push(vec![
                     nome.clone(),
@@ -833,7 +897,10 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
             }
             let mut r = primeiro.unwrap_or_default();
             if nomes.len() > 1 {
-                r.conclusao = format!("estatística descritiva de {} variáveis", nomes.len());
+                r.conclusao = fx(
+                    "analise-estatistica_descritiva_de_variaveis",
+                    &[("nomes", vx(&nomes.len()))],
+                );
             }
             r.tabelas.push(t);
             let grupos: Vec<(String, Vec<f64>)> = nomes
@@ -841,11 +908,17 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
                 .map(|n| (n.clone(), p.valores(p.indice(n).unwrap_or(0))))
                 .collect();
             if let Some((n, xs)) = grupos.first() {
-                g.extend(histograma(&format!("Histograma de {n}"), xs));
+                g.extend(histograma(
+                    &fx("analise-histograma_de", &[("n", vx(&n))]),
+                    xs,
+                ));
             }
-            g.extend(caixas("Boxplot", &grupos));
+            g.extend(caixas(tx("analise-boxplot"), &grupos));
             if let Some((n, xs)) = grupos.first() {
-                g.extend(prob_normal(&format!("Probabilidade normal de {n}"), xs));
+                g.extend(prob_normal(
+                    &fx("analise-probabilidade_normal_de", &[("n", vx(&n))]),
+                    xs,
+                ));
             }
             r
         }
@@ -853,7 +926,10 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
             let i = col(0)?;
             let r = receita(Recipe::Normality { col: i })?;
             g.extend(prob_normal(
-                &format!("Probabilidade normal de {}", p.colunas[i].nome),
+                &fx(
+                    "analise-probabilidade_normal_de-2",
+                    &[("nome", vx(&p.colunas[i].nome))],
+                ),
                 &p.valores(i),
             ));
             r
@@ -865,7 +941,7 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
                 mu0: pedido.numero(1),
             })?;
             g.extend(caixas(
-                "Boxplot",
+                tx("analise-boxplot"),
                 &[(p.colunas[i].nome.clone(), p.valores(i))],
             ));
             r
@@ -882,7 +958,7 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
                 receita(Recipe::MannWhitney { a, b })?
             };
             g.extend(caixas(
-                "Boxplot das amostras",
+                tx("analise-boxplot_das_amostras"),
                 &[
                     (p.colunas[a].nome.clone(), p.valores(a)),
                     (p.colunas[b].nome.clone(), p.valores(b)),
@@ -899,13 +975,16 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
             };
             let (x, y) = pares(p, a, b);
             let d: Vec<f64> = y.iter().zip(&x).map(|(v, u)| v - u).collect();
-            g.extend(histograma("Histograma das diferenças (depois − antes)", &d));
+            g.extend(histograma(
+                tx("analise-histograma_das_diferencas_depois_antes"),
+                &d,
+            ));
             r
         }
         Tipo::Proporcao => {
             let (x, n) = (pedido.numero(0), pedido.numero(1));
             if x < 0.0 || n < 1.0 || x > n || x.fract() != 0.0 || n.fract() != 0.0 {
-                return Err("x e n são contagens inteiras, com 0 ≤ x ≤ n".into());
+                return Err(tx("analise-x_e_n_sao_contagens").into());
             }
             receita(Recipe::Proportion {
                 x: x as u64,
@@ -916,7 +995,7 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         Tipo::DuasProporcoes => {
             let v: Vec<f64> = (0..4).map(|k| pedido.numero(k)).collect();
             if v.iter().any(|x| *x < 0.0 || x.fract() != 0.0) || v[0] > v[1] || v[2] > v[3] {
-                return Err("as contagens são inteiras, com x ≤ n em cada amostra".into());
+                return Err(tx("analise-as_contagens_sao_inteiras_com").into());
             }
             receita(Recipe::TwoProportions {
                 x1: v[0] as u64,
@@ -939,7 +1018,13 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
             }
             let pares: Vec<(String, Vec<f64>)> = chaves.into_iter().zip(grupos).collect();
             g.extend(caixas(
-                &format!("{} por {}", p.colunas[c].nome, p.colunas[gr].nome),
+                &fx(
+                    "analise-por",
+                    &[
+                        ("nome", vx(&p.colunas[c].nome)),
+                        ("nome2", vx(&p.colunas[gr].nome)),
+                    ],
+                ),
                 &pares,
             ));
             r
@@ -960,15 +1045,22 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
                     "A" => na.clone(),
                     "B" => nb.clone(),
                     "A×B" => format!("{na} × {nb}"),
-                    "erro" => "Erro".into(),
-                    "total" => "Total".into(),
+                    "erro" => tx("analise-erro").into(),
+                    "total" => tx("analise-total").into(),
                     x => x.to_string(),
                 };
                 r.tabelas.push(Tabela {
-                    titulo: "Análise de variância".into(),
-                    cabecalho: ["Fonte", "GL", "SQ", "QM", "F", "valor-p"]
-                        .map(String::from)
-                        .to_vec(),
+                    titulo: tx("analise-analise_de_variancia").into(),
+                    cabecalho: [
+                        tx("analise-fonte"),
+                        tx("analise-gl"),
+                        tx("analise-sq"),
+                        tx("analise-qm"),
+                        tx("analise-f"),
+                        "valor-p",
+                    ]
+                    .map(String::from)
+                    .to_vec(),
                     linhas: t
                         .lines
                         .iter()
@@ -1006,7 +1098,7 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
                 .map(|n| indice(p, n))
                 .collect::<Result<_, _>>()?;
             if xs.contains(&y) {
-                return Err("a resposta não pode ser também um preditor".into());
+                return Err(tx("analise-a_resposta_nao_pode_ser").into());
             }
             let mut r = receita(Recipe::Regression {
                 response: y,
@@ -1025,7 +1117,7 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
                 pedido.numero(4),
             );
             if !(alvo > 0.0 && alvo < 1.0) || !(alfa > 0.0 && alfa < 1.0) {
-                return Err("o poder e a significância ficam entre 0 e 1".into());
+                return Err(tx("analise-o_poder_e_a_significancia").into());
             }
             let r = receita(Recipe::SampleSize {
                 kind,
@@ -1044,16 +1136,16 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
                 let passo = (fim / 40).max(1);
                 let ns: Vec<usize> = (2..=fim).step_by(passo).collect();
                 g.push(Grafico::Linhas {
-                    titulo: "Curva de poder".into(),
+                    titulo: tx("analise-curva_de_poder").into(),
                     barras: false,
                     rotulos: ns.iter().map(|n| n.to_string()).collect(),
                     series: vec![(
-                        "poder".into(),
+                        tx("analise-poder").into(),
                         ns.iter()
                             .map(|&k| power::power(d, k, alfa).unwrap_or(f64::NAN))
                             .collect(),
                     )],
-                    referencias: vec![("poder desejado".into(), alvo)],
+                    referencias: vec![(tx("analise-poder_desejado-2").into(), alvo)],
                 });
             }
             r
@@ -1063,10 +1155,13 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
             let xs = p.valores(i);
             let mut r = resumo_curto(&xs)?;
             g.extend(histograma(
-                &format!("Histograma de {}", p.colunas[i].nome),
+                &fx(
+                    "analise-histograma_de-2",
+                    &[("nome", vx(&p.colunas[i].nome))],
+                ),
                 &xs,
             ));
-            r.conclusao = format!("histograma de {} valores", xs.len());
+            r.conclusao = fx("analise-histograma_de_valores", &[("xs", vx(&xs.len()))]);
             r
         }
         Tipo::Boxplot => {
@@ -1075,9 +1170,13 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
                 .iter()
                 .map(|n| Ok((n.clone(), p.valores(indice(p, n)?))))
                 .collect::<Result<_, String>>()?;
-            let gr = caixas("Boxplot", &grupos).ok_or("sem valores para o boxplot")?;
+            let gr = caixas(tx("analise-boxplot"), &grupos)
+                .ok_or(tx("analise-sem_valores_para_o_boxplot"))?;
             let mut r = Resultado {
-                conclusao: format!("boxplot de {} variável(is)", grupos.len()),
+                conclusao: fx(
+                    "analise-boxplot_de_variavel_is",
+                    &[("grupos", vx(&grupos.len()))],
+                ),
                 ..Resultado::default()
             };
             if let Grafico::Caixas { caixas, .. } = &gr {
@@ -1085,7 +1184,7 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
                 let at: usize = caixas.iter().map(|c| c.atipicos.len()).sum();
                 if at > 0 {
                     r.avisos
-                        .push(format!("{at} valor(es) atípico(s) além de 1,5 IQR"));
+                        .push(fx("analise-valor_es_atipico_s_alem", &[("at", vx(&at))]));
                 }
             }
             g.push(gr);
@@ -1096,18 +1195,21 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
             let xs = p.valores(i);
             let mut r = resumo_curto(&xs)?;
             let gr = prob_normal(
-                &format!("Probabilidade normal de {}", p.colunas[i].nome),
+                &fx(
+                    "analise-probabilidade_normal_de-2",
+                    &[("nome", vx(&p.colunas[i].nome))],
+                ),
                 &xs,
             )
-            .ok_or("são precisos ao menos 3 valores com variação")?;
+            .ok_or(tx("analise-sao_precisos_ao_menos_3"))?;
             if let Grafico::ProbNormal { pontos, .. } = &gr {
                 let (x, z): (Vec<f64>, Vec<f64>) = pontos.iter().copied().unzip();
                 r.valores.push((
-                    "correlação do gráfico".into(),
+                    tx("analise-correlacao_do_grafico").into(),
                     utsim_stats::correlation::pearson(&x, &z),
                 ));
             }
-            r.conclusao = "pontos perto da reta indicam dados próximos da normal".into();
+            r.conclusao = tx("analise-pontos_perto_da_reta_indicam").into();
             g.push(gr);
             r
         }
@@ -1121,17 +1223,18 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
             let (a, b) = (col(0)?, col(1)?);
             let (x, y) = pares(p, a, b);
             if x.len() < 2 {
-                return Err("são precisos ao menos 2 pares de valores".into());
+                return Err(tx("analise-sao_precisos_ao_menos_2").into());
             }
             let rr = utsim_stats::correlation::pearson(&x, &y);
             let mut r = Resultado::default();
             r.valores.push(("n".into(), x.len() as f64));
-            r.valores.push(("correlação de Pearson".into(), rr));
+            r.valores
+                .push((tx("analise-correlacao_de_pearson").into(), rr));
             if let Some((a0, b0)) = reta(&x, &y) {
                 r.valores.push(("intercepto".into(), a0));
                 r.valores.push(("inclinação".into(), b0));
             }
-            r.conclusao = format!("correlação de Pearson {}", fmt(rr));
+            r.conclusao = fx("analise-correlacao_de_pearson-2", &[("rr", vx(&fmt(rr)))]);
             g.push(dispersao(
                 &format!("{} × {}", p.colunas[b].nome, p.colunas[a].nome),
                 &p.colunas[a].nome,
@@ -1147,7 +1250,8 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
 }
 
 fn resumo_curto(xs: &[f64]) -> Result<Resultado, String> {
-    let d = descriptive::describe(xs, NIVEL, QuantileMethod::default()).ok_or("sem valores")?;
+    let d = descriptive::describe(xs, NIVEL, QuantileMethod::default())
+        .ok_or(tx("analise-sem_valores"))?;
     Ok(Resultado {
         valores: vec![
             ("n".into(), d.n as f64),
@@ -1161,16 +1265,16 @@ fn resumo_curto(xs: &[f64]) -> Result<Resultado, String> {
 
 pub(crate) fn tabela_caixas(caixas: &[Caixa]) -> Tabela {
     Tabela {
-        titulo: "Medidas das caixas".into(),
+        titulo: tx("analise-medidas_das_caixas").into(),
         cabecalho: [
-            "Variável",
+            tx("analise-variavel"),
             "n",
-            "mín.",
-            "Q1",
-            "mediana",
-            "Q3",
-            "máx.",
-            "atípicos",
+            tx("analise-min"),
+            tx("analise-q1"),
+            tx("analise-mediana"),
+            tx("analise-q3"),
+            tx("analise-max"),
+            tx("analise-atipicos"),
         ]
         .map(String::from)
         .to_vec(),
@@ -1195,16 +1299,24 @@ pub(crate) fn tabela_caixas(caixas: &[Caixa]) -> Tabela {
 /// A tabela da ANOVA de um fator e as comparações de Tukey.
 fn anova_tabelas(r: &mut Resultado, chaves: &[String], grupos: &[Vec<f64>]) -> Result<(), String> {
     let refs: Vec<&[f64]> = grupos.iter().map(Vec::as_slice).collect();
-    let a = hypothesis::one_way_anova(&refs, NIVEL).ok_or("são precisos 2 grupos com dados")?;
+    let a =
+        hypothesis::one_way_anova(&refs, NIVEL).ok_or(tx("analise-sao_precisos_2_grupos_com"))?;
     let an = &a.anova;
     r.tabelas.push(Tabela {
-        titulo: "Análise de variância".into(),
-        cabecalho: ["Fonte", "GL", "SQ", "QM", "F", "valor-p"]
-            .map(String::from)
-            .to_vec(),
+        titulo: tx("analise-analise_de_variancia").into(),
+        cabecalho: [
+            tx("analise-fonte"),
+            tx("analise-gl"),
+            tx("analise-sq"),
+            tx("analise-qm"),
+            tx("analise-f"),
+            "valor-p",
+        ]
+        .map(String::from)
+        .to_vec(),
         linhas: vec![
             vec![
-                "Fator".into(),
+                tx("analise-fator").into(),
                 an.df_between.to_string(),
                 fmt(an.ss_between),
                 fmt(an.ms_between),
@@ -1212,7 +1324,7 @@ fn anova_tabelas(r: &mut Resultado, chaves: &[String], grupos: &[Vec<f64>]) -> R
                 p_texto(an.p_value),
             ],
             vec![
-                "Erro".into(),
+                tx("analise-erro").into(),
                 an.df_within.to_string(),
                 fmt(an.ss_within),
                 fmt(an.ms_within),
@@ -1220,7 +1332,7 @@ fn anova_tabelas(r: &mut Resultado, chaves: &[String], grupos: &[Vec<f64>]) -> R
                 String::new(),
             ],
             vec![
-                "Total".into(),
+                tx("analise-total").into(),
                 (an.df_between + an.df_within).to_string(),
                 fmt(an.ss_between + an.ss_within),
                 String::new(),
@@ -1230,8 +1342,10 @@ fn anova_tabelas(r: &mut Resultado, chaves: &[String], grupos: &[Vec<f64>]) -> R
         ],
     });
     r.tabelas.push(Tabela {
-        titulo: "Médias por grupo".into(),
-        cabecalho: ["Grupo", "n", "média"].map(String::from).to_vec(),
+        titulo: tx("analise-medias_por_grupo").into(),
+        cabecalho: [tx("analise-grupo"), "n", tx("analise-media")]
+            .map(String::from)
+            .to_vec(),
         linhas: chaves
             .iter()
             .zip(an.sizes.iter().zip(&an.means))
@@ -1240,17 +1354,17 @@ fn anova_tabelas(r: &mut Resultado, chaves: &[String], grupos: &[Vec<f64>]) -> R
     });
     let nome = |i: usize| chaves.get(i).cloned().unwrap_or_default();
     r.tabelas.push(Tabela {
-        titulo: format!(
-            "Comparações de Tukey ({} % simultâneo)",
-            fmt(100.0 * a.tukey.level)
+        titulo: fx(
+            "analise-comparacoes_de_tukey_simultaneo",
+            &[("level", vx(&(fmt(100.0 * a.tukey.level))))],
         ),
         cabecalho: [
-            "Par",
-            "diferença",
-            "IC inferior",
-            "IC superior",
-            "valor-p ajustado",
-            "difere?",
+            tx("analise-par"),
+            tx("analise-diferenca"),
+            tx("analise-ic_inferior"),
+            tx("analise-ic_superior"),
+            tx("analise-valor_p_ajustado"),
+            tx("analise-difere"),
         ]
         .map(String::from)
         .to_vec(),
@@ -1265,14 +1379,19 @@ fn anova_tabelas(r: &mut Resultado, chaves: &[String], grupos: &[Vec<f64>]) -> R
                     fmt(c.low()),
                     fmt(c.high()),
                     p_texto(c.p_value),
-                    if c.significant { "sim" } else { "não" }.into(),
+                    if c.significant {
+                        tx("analise-sim")
+                    } else {
+                        tx("analise-nao")
+                    }
+                    .into(),
                 ]
             })
             .collect(),
     });
     let difs = a.tukey.pairs.iter().filter(|c| c.significant).count();
     r.valores
-        .push(("pares diferentes (Tukey)".into(), difs as f64));
+        .push((tx("analise-pares_diferentes_tukey").into(), difs as f64));
     Ok(())
 }
 
@@ -1305,7 +1424,7 @@ fn contingencia(p: &Planilha, a: usize, b: usize) -> Vec<Tabela> {
     };
     let mut cab = vec![format!("{} \\ {}", p.colunas[a].nome, p.colunas[b].nome)];
     cab.extend(kb.iter().cloned());
-    cab.push("Total".into());
+    cab.push(tx("analise-total").into());
     let linhas: Vec<Vec<String>> = ka
         .iter()
         .enumerate()
@@ -1322,14 +1441,14 @@ fn contingencia(p: &Planilha, a: usize, b: usize) -> Vec<Tabela> {
             l
         })
         .chain(std::iter::once({
-            let mut l = vec!["Total".to_string()];
+            let mut l = vec![tx("analise-total").to_string()];
             l.extend(c.col_totals.iter().map(|v| fmt(*v)));
             l.push(fmt(c.total));
             l
         }))
         .collect();
     vec![Tabela {
-        titulo: "Contagens observadas (esperadas)".into(),
+        titulo: tx("analise-contagens_observadas_esperadas").into(),
         cabecalho: cab,
         linhas,
     }]
@@ -1359,16 +1478,16 @@ fn regressao_extra(
     let nomes: Vec<String> = xs.iter().map(|&c| p.colunas[c].nome.clone()).collect();
     let f = regression::fit(&nomes, &xv, &yv, NIVEL)?;
     r.tabelas.push(Tabela {
-        titulo: "Coeficientes".into(),
+        titulo: tx("analise-coeficientes").into(),
         cabecalho: [
-            "Termo",
-            "coeficiente",
-            "erro padrão",
+            tx("analise-termo"),
+            tx("analise-coeficiente_min"),
+            tx("analise-erro_padrao"),
             "t",
             "valor-p",
-            "IC inferior",
-            "IC superior",
-            "VIF",
+            tx("analise-ic_inferior"),
+            tx("analise-ic_superior"),
+            tx("analise-vif"),
         ]
         .map(String::from)
         .to_vec(),
@@ -1390,16 +1509,28 @@ fn regressao_extra(
             .collect(),
     });
     r.tabelas.push(Tabela {
-        titulo: "Análise de variância da regressão".into(),
-        cabecalho: ["Fonte", "GL", "F", "valor-p"].map(String::from).to_vec(),
+        titulo: tx("analise-analise_de_variancia_da_regressao").into(),
+        cabecalho: [
+            tx("analise-fonte"),
+            tx("analise-gl"),
+            tx("analise-f"),
+            "valor-p",
+        ]
+        .map(String::from)
+        .to_vec(),
         linhas: vec![
             vec![
-                "Regressão".into(),
+                tx("analise-regressao").into(),
                 fmt(f.df_model),
                 fmt(f.f),
                 p_texto(f.f_p_value),
             ],
-            vec!["Erro".into(), fmt(f.df_error), String::new(), String::new()],
+            vec![
+                tx("analise-erro").into(),
+                fmt(f.df_error),
+                String::new(),
+                String::new(),
+            ],
         ],
     });
     if xs.len() == 1 {
@@ -1412,14 +1543,14 @@ fn regressao_extra(
         ));
     }
     g.push(dispersao(
-        "Resíduos × ajustados",
-        "ajustado",
-        "resíduo",
+        tx("analise-residuos_ajustados"),
+        tx("analise-ajustado"),
+        tx("analise-residuo"),
         &f.fitted,
         &f.residuals,
     ));
     g.extend(prob_normal(
-        "Probabilidade normal dos resíduos",
+        tx("analise-probabilidade_normal_dos_residuos"),
         &f.residuals,
     ));
     Ok(())
@@ -1448,7 +1579,7 @@ fn correlacao(
     }
     let n = series.first().map_or(0, |s| s.1.len());
     if n < 3 {
-        return Err("são precisas ao menos 3 linhas completas".into());
+        return Err(tx("analise-sao_precisas_ao_menos_3").into());
     }
     let m = CorrelationMatrix::build(&series);
     let (coef, pv) = if spearman {
@@ -1456,7 +1587,11 @@ fn correlacao(
     } else {
         (&m.pearson, &m.p_pearson)
     };
-    let nome_coef = if spearman { "Spearman" } else { "Pearson" };
+    let nome_coef = if spearman {
+        tx("analise-spearman")
+    } else {
+        tx("analise-pearson")
+    };
     let mut cab = vec![String::new()];
     cab.extend(nomes.iter().cloned());
     let tab = |titulo: &str, mat: &Vec<Vec<f64>>, pval: bool| Tabela {
@@ -1481,10 +1616,14 @@ fn correlacao(
             .collect(),
     };
     let mut r = Resultado::default();
-    r.valores.push(("n (linhas completas)".into(), n as f64));
-    r.tabelas
-        .push(tab(&format!("Correlação de {nome_coef}"), coef, false));
-    r.tabelas.push(tab("Valores-p", pv, true));
+    r.valores
+        .push((tx("analise-n_linhas_completas").into(), n as f64));
+    r.tabelas.push(tab(
+        &fx("analise-correlacao_de", &[("nome_coef", vx(&nome_coef))]),
+        coef,
+        false,
+    ));
+    r.tabelas.push(tab(tx("analise-valores_p"), pv, true));
     let forte = m.strongest();
     if let Some(f) = forte.first() {
         let (c, pp) = if spearman {
@@ -1492,21 +1631,35 @@ fn correlacao(
         } else {
             (f.pearson, f.p_pearson)
         };
-        r.valores
-            .push((format!("{nome_coef} de {} e {}", f.a, f.b), c));
+        r.valores.push((
+            fx(
+                "analise-de_e",
+                &[
+                    ("nome_coef", vx(&nome_coef)),
+                    ("a", vx(&f.a)),
+                    ("b", vx(&f.b)),
+                ],
+            ),
+            c,
+        ));
         r.valores.push(("valor-p".into(), pp));
-        r.conclusao = format!(
-            "par mais correlacionado: {} e {} ({} {}, valor-p {}){}",
-            f.a,
-            f.b,
-            nome_coef,
-            fmt(c),
-            p_texto(pp),
-            if pp < 1.0 - NIVEL {
-                ": correlação significativa a 5 %"
-            } else {
-                ": sem evidência de correlação a 5 %"
-            }
+        r.conclusao = fx(
+            "analise-par_mais_correlacionado_e_valor",
+            &[
+                ("a", vx(&f.a)),
+                ("b", vx(&f.b)),
+                ("nome_coef", vx(&nome_coef)),
+                ("c", vx(&fmt(c))),
+                ("pp", vx(&p_texto(pp))),
+                (
+                    "a2",
+                    vx(&(if pp < 1.0 - NIVEL {
+                        ": correlação significativa a 5 %"
+                    } else {
+                        ": sem evidência de correlação a 5 %"
+                    })),
+                ),
+            ],
         );
         let ia = nomes.iter().position(|x| *x == f.a).unwrap_or(0);
         let ib = nomes.iter().position(|x| *x == f.b).unwrap_or(1);

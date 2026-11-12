@@ -5,6 +5,7 @@
 //! segunda ordem, ponto estacionário); e achar o melhor ponto de uma ou duas respostas pela
 //! desejabilidade. Os fatores ficam codificados (`−1`, `0`, `+1`, `±α`).
 
+use crate::texto::{fx, tx, vx};
 use utsim_doe::{
     Alpha, Desirability, Goal, Kind, Model, Nature, Region, Term, linear_terms, quadratic_terms,
 };
@@ -12,18 +13,18 @@ use utsim_doe::{
 use crate::analise::{Grafico, NIVEL, Pedido, Resultado, Tabela};
 use crate::planilha::{Coluna, Planilha, Tipo, fmt};
 
-/// Os planos que o diálogo oferece.
+/// Os planos que o diálogo oferece (chaves de `estatistica.ftl`: `tx` na tela).
 pub const PLANOS: [&str; 3] = [
-    "Plackett-Burman (triagem)",
-    "Composto central",
-    "Box-Behnken",
+    "doe-plackett_burman_triagem",
+    "doe-composto_central",
+    "doe-box_behnken",
 ];
 
 /// Os `α` do composto central.
 pub const ALFAS: [&str; 3] = [
-    "rotacionável",
-    "face centrada (α = 1)",
-    "blocos ortogonais (dois blocos)",
+    "doe-rotacionavel",
+    "doe-face_centrada_1",
+    "doe-blocos_ortogonais_dois_blocos",
 ];
 
 /// Os tamanhos do Plackett-Burman: `0` escolhe o menor que cabe.
@@ -31,13 +32,13 @@ pub const CORRIDAS_PB: [usize; 6] = [0, 8, 12, 16, 20, 24];
 
 /// Os modelos da análise de superfície.
 pub const MODELOS: [&str; 3] = [
-    "segunda ordem (quadrático)",
-    "primeira ordem",
-    "primeira ordem com interações",
+    "doe-segunda_ordem_quadratico",
+    "doe-primeira_ordem",
+    "doe-primeira_ordem_com_interacoes",
 ];
 
 /// Os objetivos da desejabilidade.
-pub const OBJETIVOS: [&str; 3] = ["maximizar", "minimizar", "alvo"];
+pub const OBJETIVOS: [&str; 3] = ["doe-maximizar", "doe-minimizar", "doe-alvo"];
 
 /// O nome da coluna da resposta na planilha criada.
 pub const COL_RESPOSTA: &str = "Resposta";
@@ -140,14 +141,19 @@ fn codificado(v: f64) -> String {
 /// A planilha do plano: ordem padrão, ordem de execução, bloco, tipo do ponto, os fatores
 /// codificados e a resposta vazia, com as linhas na ordem de execução.
 pub fn planilha(c: &Criar, d: &utsim_doe::Design) -> Planilha {
-    let nome = format!(
-        "DOE {} ({} fatores, {} corridas)",
-        PLANOS[c.plano.min(2)]
-            .split(" (")
-            .next()
-            .unwrap_or_default(),
-        d.k,
-        d.points.len()
+    let nome = fx(
+        "doe-doe_fatores_corridas",
+        &[
+            (
+                "next",
+                vx(&tx(PLANOS[c.plano.min(2)])
+                    .split(" (")
+                    .next()
+                    .unwrap_or_default()),
+            ),
+            ("k", vx(&d.k)),
+            ("points", vx(&d.points.len())),
+        ],
     );
     let mut p = Planilha {
         nome,
@@ -220,8 +226,7 @@ fn linhas(p: &Planilha, fatores: &[usize], respostas: &[usize]) -> (Vec<Vec<f64>
 
 fn sem_linhas(x: &[Vec<f64>]) -> Result<(), String> {
     if x.is_empty() {
-        Err("nenhuma linha tem número em todos os fatores e na resposta: preencha a coluna da resposta"
-            .into())
+        Err(tx("doe-nenhuma_linha_tem_numero_em").into())
     } else {
         Ok(())
     }
@@ -232,7 +237,7 @@ fn indices(p: &Planilha, nomes: &[String]) -> Result<Vec<usize>, String> {
         .iter()
         .map(|n| {
             p.indice(n)
-                .ok_or_else(|| format!("a coluna '{n}' não existe mais na planilha"))
+                .ok_or_else(|| fx("doe-a_coluna_nao_existe_mais", &[("n", vx(&n))]))
         })
         .collect()
 }
@@ -269,20 +274,22 @@ fn alcance(x: &[Vec<f64>]) -> (f64, f64) {
 
 fn aviso_codificado(r: &mut Resultado, cubo: f64) {
     if cubo > 3.0 {
-        r.avisos.push(format!(
-            "Os fatores chegam a {} longe do centro: a análise supõe fatores codificados \
-             (−1 e +1 nos níveis do fatorial). Use as colunas criadas pelo DOE > Criar plano.",
-            fmt(cubo)
+        r.avisos.push(fx(
+            "doe-os_fatores_chegam_a_longe",
+            &[("cubo", vx(&fmt(cubo)))],
         ));
     }
 }
 
 /// DOE > Analisar superfície de resposta: resposta, fatores codificados e modelo.
 pub fn superficie(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
-    let resposta = ped.coluna(0).ok_or("escolha a resposta")?.to_string();
+    let resposta = ped
+        .coluna(0)
+        .ok_or(tx("doe-escolha_a_resposta"))?
+        .to_string();
     let nomes: Vec<String> = ped.lista(1).to_vec();
     if nomes.contains(&resposta) {
-        return Err("a resposta não pode ser também um fator".into());
+        return Err(tx("doe-a_resposta_nao_pode_ser").into());
     }
     let fi = indices(p, &nomes)?;
     let ri = indices(p, std::slice::from_ref(&resposta))?;
@@ -294,28 +301,36 @@ pub fn superficie(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         if ped.opcao(2) == 1 {
             e
         } else {
-            format!(
-                "{e}. Num Plackett-Burman (ou com poucas corridas), use o modelo de primeira ordem"
-            )
+            fx("doe-num_plackett_burman_ou_com", &[("e", vx(&e))])
         }
     })?;
     let reg = &m.regression;
     let mut r = Resultado::default();
     r.valores.push(("n".into(), reg.n as f64));
-    r.valores.push(("R²".into(), reg.r2));
-    r.valores.push(("R² ajustado".into(), reg.r2_adj));
+    r.valores.push((tx("doe-r2").into(), reg.r2));
+    r.valores.push((tx("doe-r2_ajustado").into(), reg.r2_adj));
     r.valores.push(("s".into(), reg.s));
-    r.valores.push(("valor-p do modelo".into(), reg.f_p_value));
+    r.valores
+        .push((tx("doe-valor_p_do_modelo").into(), reg.f_p_value));
     let mut t = Tabela {
-        titulo: format!("Coeficientes de {resposta} (fatores codificados)"),
-        cabecalho: ["Termo", "coeficiente", "erro-padrão", "t", "valor-p"]
-            .map(String::from)
-            .to_vec(),
+        titulo: fx(
+            "doe-coeficientes_de_fatores_codificados",
+            &[("resposta", vx(&resposta))],
+        ),
+        cabecalho: [
+            tx("doe-termo"),
+            tx("doe-coeficiente"),
+            tx("doe-erro_padrao"),
+            "t",
+            "valor-p",
+        ]
+        .map(String::from)
+        .to_vec(),
         linhas: Vec::new(),
     };
     for (k, c) in reg.coefs.iter().enumerate() {
         let termo = if k == 0 {
-            "constante".to_string()
+            tx("doe-constante").to_string()
         } else {
             nome_termo(m.terms[k - 1], &nomes)
         };
@@ -330,51 +345,56 @@ pub fn superficie(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     r.tabelas.push(t);
     let (cubo, raio) = alcance(&x);
     aviso_codificado(&mut r, cubo);
-    r.conclusao = format!(
-        "modelo de {} de {resposta}: R² {}",
-        MODELOS[ped.opcao(2).min(2)],
-        fmt(reg.r2)
+    r.conclusao = fx(
+        "doe-modelo_de_de_r2",
+        &[
+            ("opcao", vx(&tx(MODELOS[ped.opcao(2).min(2)]))),
+            ("resposta", vx(&resposta)),
+            ("r2", vx(&fmt(reg.r2))),
+        ],
     );
     if let Some(s) = m.stationary() {
         let mut e = Tabela {
-            titulo: "Ponto estacionário (codificado)".into(),
-            cabecalho: vec!["Fator".into(), "nível codificado".into()],
+            titulo: tx("doe-ponto_estacionario_codificado").into(),
+            cabecalho: vec![tx("doe-fator").into(), tx("doe-nivel_codificado").into()],
             linhas: Vec::new(),
         };
         for (n, v) in nomes.iter().zip(&s.coded) {
-            r.valores.push((format!("ponto estacionário: {n}"), *v));
+            r.valores
+                .push((fx("doe-ponto_estacionario", &[("n", vx(&n))]), *v));
             e.linhas.push(vec![n.clone(), fmt(*v)]);
         }
         r.valores.push((
-            "resposta prevista no ponto estacionário".into(),
+            tx("doe-resposta_prevista_no_ponto_estacionario").into(),
             s.predicted,
         ));
         r.tabelas.push(e);
         let natureza = match s.nature {
-            Nature::Maximum => "um máximo",
-            Nature::Minimum => "um mínimo",
-            Nature::Saddle => "um ponto de sela (nem máximo nem mínimo)",
-            Nature::Ridge => "uma crista (a resposta quase não muda numa direção)",
+            Nature::Maximum => tx("doe-um_maximo"),
+            Nature::Minimum => tx("doe-um_minimo"),
+            Nature::Saddle => tx("doe-um_ponto_de_sela_nem"),
+            Nature::Ridge => tx("doe-uma_crista_a_resposta_quase"),
         };
-        r.conclusao.push_str(&format!(
-            "; o ponto estacionário é {natureza}, com {resposta} prevista {}",
-            fmt(s.predicted)
+        r.conclusao.push_str(&fx(
+            "doe-o_ponto_estacionario_e_com",
+            &[
+                ("natureza", vx(&natureza)),
+                ("resposta", vx(&resposta)),
+                ("predicted", vx(&fmt(s.predicted))),
+            ],
         ));
         let dist = s.coded.iter().map(|v| v * v).sum::<f64>().sqrt();
         if dist > raio * 1.05 {
-            r.avisos.push(format!(
-                "O ponto estacionário fica a {} do centro, fora da região do experimento \
-                 (até {}): é extrapolação. Procure o melhor ponto dentro da região \
-                 (DOE > Otimizar respostas) ou faça um experimento novo naquela direção.",
-                fmt(dist),
-                fmt(raio)
+            r.avisos.push(fx(
+                "doe-o_ponto_estacionario_fica_a",
+                &[("dist", vx(&fmt(dist))), ("raio", vx(&fmt(raio)))],
             ));
         }
     }
     r.graficos.push(Grafico::Dispersao {
-        titulo: format!("Resíduos × ajustados de {resposta}"),
-        x: "ajustado".into(),
-        y: "resíduo".into(),
+        titulo: fx("doe-residuos_ajustados_de", &[("resposta", vx(&resposta))]),
+        x: tx("doe-ajustado").into(),
+        y: tx("doe-residuo").into(),
         pontos: reg
             .fitted
             .iter()
@@ -394,10 +414,10 @@ pub fn desejabilidade(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     let nomes: Vec<String> = ped.lista(0).to_vec();
     let respostas: Vec<String> = ped.lista(1).to_vec();
     if respostas.is_empty() || respostas.len() > 2 {
-        return Err("escolha uma ou duas respostas".into());
+        return Err(tx("doe-escolha_uma_ou_duas_respostas").into());
     }
     if respostas.iter().any(|r| nomes.contains(r)) {
-        return Err("uma resposta não pode ser também um fator".into());
+        return Err(tx("doe-uma_resposta_nao_pode_ser").into());
     }
     let fi = indices(p, &nomes)?;
     let ri = indices(p, &respostas)?;
@@ -424,21 +444,20 @@ pub fn desejabilidade(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         let m = match Model::fit(&quadratic_terms(nomes.len()), &x, y, NIVEL) {
             Ok(m) => m,
             Err(_) => {
-                r.avisos.push(format!(
-                    "{nome}: os dados não bastam para o modelo de segunda ordem; usado o de \
-                     primeira ordem."
-                ));
+                r.avisos
+                    .push(fx("doe-os_dados_nao_bastam_para", &[("nome", vx(&nome))]));
                 Model::fit(&linear_terms(nomes.len()), &x, y, NIVEL)
                     .map_err(|e| format!("{nome}: {e}"))?
             }
         };
-        r.valores.push((format!("R² de {nome}"), m.regression.r2));
+        r.valores
+            .push((fx("doe-r2_de", &[("nome", vx(&nome))]), m.regression.r2));
         modelos.push(m);
         ds.push(d);
     }
     let (cubo, raio) = alcance(&x);
     if cubo <= 0.0 {
-        return Err("os fatores não variam".into());
+        return Err(tx("doe-os_fatores_nao_variam").into());
     }
     aviso_codificado(&mut r, cubo);
     // Composto rotacionável (axiais além do cubo unitário): a esfera dos axiais; senão o cubo.
@@ -448,29 +467,39 @@ pub fn desejabilidade(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         Region::Cube(cubo)
     };
     let o = utsim_doe::optimize(&modelos, &ds, regiao)?;
-    r.valores.push(("desejabilidade geral".into(), o.overall));
+    r.valores
+        .push((tx("doe-desejabilidade_geral").into(), o.overall));
     let mut t = Tabela {
-        titulo: "Melhor ponto (fatores codificados)".into(),
-        cabecalho: vec!["Fator".into(), "nível codificado".into()],
+        titulo: tx("doe-melhor_ponto_fatores_codificados").into(),
+        cabecalho: vec![tx("doe-fator").into(), tx("doe-nivel_codificado").into()],
         linhas: Vec::new(),
     };
     for (n, v) in nomes.iter().zip(&o.coded) {
-        r.valores.push((format!("melhor ponto: {n}"), *v));
+        r.valores
+            .push((fx("doe-melhor_ponto", &[("n", vx(&n))]), *v));
         t.linhas.push(vec![n.clone(), fmt(*v)]);
     }
     r.tabelas.push(t);
     let mut tr = Tabela {
-        titulo: "Respostas previstas no melhor ponto".into(),
-        cabecalho: ["Resposta", "objetivo", "prevista", "desejabilidade"]
-            .map(String::from)
-            .to_vec(),
+        titulo: tx("doe-respostas_previstas_no_melhor_ponto").into(),
+        cabecalho: [
+            tx("doe-resposta_cabecalho"),
+            tx("doe-objetivo"),
+            tx("doe-prevista_min"),
+            tx("doe-desejabilidade"),
+        ]
+        .map(String::from)
+        .to_vec(),
         linhas: Vec::new(),
     };
     for (k, n) in respostas.iter().enumerate() {
-        let obj = OBJETIVOS[ped.opcao(2 + CAMPOS_POR_RESPOSTA * k).min(2)];
-        r.valores.push((format!("{n} prevista"), o.responses[k]));
+        let obj = tx(OBJETIVOS[ped.opcao(2 + CAMPOS_POR_RESPOSTA * k).min(2)]);
         r.valores
-            .push((format!("desejabilidade de {n}"), o.desirabilities[k]));
+            .push((fx("doe-prevista", &[("n", vx(&n))]), o.responses[k]));
+        r.valores.push((
+            fx("doe-desejabilidade_de", &[("n", vx(&n))]),
+            o.desirabilities[k],
+        ));
         tr.linhas.push(vec![
             n.clone(),
             obj.into(),
@@ -479,13 +508,13 @@ pub fn desejabilidade(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         ]);
     }
     r.tabelas.push(tr);
-    r.conclusao = format!("desejabilidade geral {} no melhor ponto", fmt(o.overall));
+    r.conclusao = fx(
+        "doe-desejabilidade_geral_no_melhor_ponto",
+        &[("overall", vx(&fmt(o.overall)))],
+    );
     if o.overall <= 0.0 {
-        r.avisos.push(
-            "Nenhum ponto da região atende aos limites de todas as respostas: o ponto mostrado \
-             é o que fica menos longe deles. Revise os limites ou amplie a região."
-                .into(),
-        );
+        r.avisos
+            .push(tx("doe-nenhum_ponto_da_regiao_atende").into());
     }
     Ok(r)
 }

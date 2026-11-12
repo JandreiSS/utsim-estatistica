@@ -1,5 +1,6 @@
 //! As janelas de diálogo: o formulário de cada análise, a importação e as operações de dados.
 
+use crate::texto::{fx, tx, vx};
 use std::path::PathBuf;
 
 use eframe::egui;
@@ -18,7 +19,10 @@ fn escolher_coluna(
 ) {
     egui::ComboBox::from_id_salt(id)
         .width(200.0)
-        .selected_text(v.clone().unwrap_or_else(|| "(escolha)".into()))
+        .selected_text(
+            v.clone()
+                .unwrap_or_else(|| tx("ui-dialogos-escolha").into()),
+        )
         .show_ui(ui, |ui| {
             for c in &p.colunas {
                 if numerica && c.tipo != Tipo::Numero {
@@ -78,10 +82,10 @@ fn formulario(ui: &mut egui::Ui, p: &Planilha, ped: &mut Pedido) -> bool {
                 }
                 (TipoCampo::Opcao { opcoes }, Valor::Opcao(i)) => {
                     egui::ComboBox::from_id_salt(("opcao", k))
-                        .selected_text(opcoes.get(*i).copied().unwrap_or(""))
+                        .selected_text(opcoes.get(*i).map_or("", |o| tx(o)))
                         .show_ui(ui, |ui| {
                             for (j, o) in opcoes.iter().enumerate() {
-                                ui.selectable_value(i, j, *o);
+                                ui.selectable_value(i, j, tx(o));
                             }
                         });
                 }
@@ -109,22 +113,25 @@ pub fn dialogos(app: &mut App, ctx: &egui::Context) {
     let mut fechar = false;
     let titulo = match &d {
         Dialogo::Analise(p) => p.tipo.titulo().to_string(),
-        Dialogo::NovaPlanilha { .. } => "Nova planilha".into(),
-        Dialogo::Importar { .. } => "Importar CSV ou xlsx".into(),
-        Dialogo::Renomear { .. } => "Renomear coluna".into(),
-        Dialogo::NovaColuna { .. } => "Nova coluna".into(),
-        Dialogo::Empilhar { .. } => "Empilhar colunas".into(),
-        Dialogo::Desempilhar { .. } => "Desempilhar".into(),
-        Dialogo::Codificar { .. } => "Codificar".into(),
-        Dialogo::Subconjunto { .. } => "Subconjunto".into(),
-        Dialogo::Ordenar { .. } => "Ordenar".into(),
-        Dialogo::Calculadora { .. } => "Calculadora".into(),
-        Dialogo::Qualidade { ferramenta, .. } => format!("{} (UTSim Qualidade)", ferramenta.nome()),
-        Dialogo::Consolidado { .. } => "Relatório consolidado".into(),
-        Dialogo::Simulacao { .. } => "Abrir replicações ou experimento do UTSim".into(),
-        Dialogo::AbrirModelo { .. } => "Abrir modelo para gravar".into(),
-        Dialogo::AplicarDist { .. } => "Gravar a distribuição no modelo".into(),
-        Dialogo::DoeCriar(_) => "Criar plano de experimento".into(),
+        Dialogo::NovaPlanilha { .. } => tx("ui-dialogos-nova_planilha").into(),
+        Dialogo::Importar { .. } => tx("ui-dialogos-importar_csv_ou_xlsx").into(),
+        Dialogo::Renomear { .. } => tx("ui-dialogos-renomear_coluna").into(),
+        Dialogo::NovaColuna { .. } => tx("ui-dialogos-nova_coluna").into(),
+        Dialogo::Empilhar { .. } => tx("ui-dialogos-empilhar_colunas").into(),
+        Dialogo::Desempilhar { .. } => tx("ui-dialogos-desempilhar").into(),
+        Dialogo::Codificar { .. } => tx("ui-dialogos-codificar").into(),
+        Dialogo::Subconjunto { .. } => tx("ui-dialogos-subconjunto").into(),
+        Dialogo::Ordenar { .. } => tx("ui-dialogos-ordenar").into(),
+        Dialogo::Calculadora { .. } => tx("ui-dialogos-calculadora").into(),
+        Dialogo::Qualidade { ferramenta, .. } => fx(
+            "ui-dialogos-utsim_qualidade",
+            &[("nome", vx(&ferramenta.nome()))],
+        ),
+        Dialogo::Consolidado { .. } => tx("ui-dialogos-relatorio_consolidado").into(),
+        Dialogo::Simulacao { .. } => tx("ui-dialogos-abrir_replicacoes_ou_experimento_do").into(),
+        Dialogo::AbrirModelo { .. } => tx("ui-dialogos-abrir_modelo_para_gravar").into(),
+        Dialogo::AplicarDist { .. } => tx("ui-dialogos-gravar_a_distribuicao_no_modelo").into(),
+        Dialogo::DoeCriar(_) => tx("ui-dialogos-criar_plano_de_experimento").into(),
         Dialogo::RespostaQualidade { titulo, .. } => titulo.clone(),
     };
     egui::Window::new(titulo)
@@ -145,35 +152,37 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
     let p = app.planilha.clone();
     match d {
         Dialogo::Analise(ped) => {
-            ui.weak(format!("Planilha: {}", p.nome));
+            ui.weak(fx("ui-dialogos-planilha", &[("nome", vx(&p.nome))]));
             let pronto = formulario(ui, &p, ped);
             ui.separator();
-            ui.add_enabled(pronto, egui::Button::new("Rodar")).clicked() && app.executar(ped)
+            ui.add_enabled(pronto, egui::Button::new(tx("ui-dialogos-rodar")))
+                .clicked()
+                && app.executar(ped)
         }
         Dialogo::NovaPlanilha { nome } => {
             ui.horizontal(|ui| {
-                ui.label("Nome:");
+                ui.label(tx("ui-dialogos-nome"));
                 ui.text_edit_singleline(nome);
             });
             if app.alterada {
                 ui.colored_label(
                     egui::Color32::from_rgb(230, 160, 40),
-                    "A planilha aberta tem mudanças não gravadas: grave antes, ou elas se perdem.",
+                    tx("ui-dialogos-a_planilha_aberta_tem_mudancas"),
                 );
             }
-            if ui.button("Criar").clicked() {
+            if ui.button(tx("ui-dialogos-criar")).clicked() {
                 app.nova_planilha(nome);
                 return true;
             }
             false
         }
         Dialogo::Importar { caminho, abas, aba } => {
-            ui.label("Caminho do arquivo (.csv, .txt ou .xlsx):");
+            ui.label(tx("ui-dialogos-caminho_do_arquivo_csv_txt"));
             let r = utsim_ui_tema::arquivos::campo(
                 ui,
                 caminho,
                 utsim_ui_tema::arquivos::Tipo::Abrir,
-                "Escolha a planilha",
+                tx("ui-dialogos-escolha_a_planilha"),
                 &[utsim_ui_tema::arquivos::PLANILHA],
                 400.0,
             );
@@ -200,12 +209,9 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                         }
                     });
             }
-            ui.weak(
-                "A primeira linha com texto vira o cabeçalho. CSV com ';' usa vírgula decimal; \
-                 com ',' usa ponto. O tipo de cada coluna é deduzido e pode ser trocado depois.",
-            );
+            ui.weak(tx("ui-dialogos-a_primeira_linha_com_texto"));
             if ui
-                .add_enabled(c.is_file(), egui::Button::new("Importar"))
+                .add_enabled(c.is_file(), egui::Button::new(tx("ui-dialogos-importar")))
                 .clicked()
             {
                 let nome_aba = abas.get(*aba).cloned();
@@ -215,7 +221,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
         }
         Dialogo::Renomear { col, nome } => {
             ui.text_edit_singleline(nome);
-            if ui.button("Renomear").clicked() {
+            if ui.button(tx("ui-dialogos-renomear")).clicked() {
                 match app.planilha.renomear(*col, nome) {
                     Ok(()) => {
                         app.grade.registrar(p.colunas.clone());
@@ -229,7 +235,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
         }
         Dialogo::NovaColuna { nome } => {
             ui.text_edit_singleline(nome);
-            if ui.button("Acrescentar").clicked() {
+            if ui.button(tx("ui-dialogos-acrescentar")).clicked() {
                 app.grade.registrar(p.colunas.clone());
                 let i = app.planilha.inserir_coluna(nome, Tipo::Numero);
                 app.grade.ir(crate::grade::Pos::new(0, i), false);
@@ -240,15 +246,15 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
         }
         Dialogo::Empilhar { marcadas, nome } => {
             marcadas.resize(p.colunas.len(), false);
-            ui.label("Colunas a empilhar:");
+            ui.label(tx("ui-dialogos-colunas_a_empilhar"));
             for (m, c) in marcadas.iter_mut().zip(&p.colunas) {
                 ui.checkbox(m, &c.nome);
             }
             ui.horizontal(|ui| {
-                ui.label("Nome da coluna nova:");
+                ui.label(tx("ui-dialogos-nome_da_coluna_nova"));
                 ui.text_edit_singleline(nome);
             });
-            if ui.button("Empilhar").clicked() {
+            if ui.button(tx("ui-dialogos-empilhar")).clicked() {
                 let cols: Vec<usize> = marcadas
                     .iter()
                     .enumerate()
@@ -259,7 +265,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                     Ok(_) => {
                         app.grade.registrar(p.colunas.clone());
                         app.alterada = true;
-                        app.sessao.avisar("Colunas empilhadas.");
+                        app.sessao.avisar(tx("ui-dialogos-colunas_empilhadas"));
                         return true;
                     }
                     Err(e) => app.sessao.falhar(e),
@@ -269,19 +275,20 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
         }
         Dialogo::Desempilhar { valor, grupo } => {
             ui.horizontal(|ui| {
-                ui.label("Valores:");
+                ui.label(tx("ui-dialogos-valores"));
                 indice_combo(ui, "valor", &p, valor);
             });
             ui.horizontal(|ui| {
-                ui.label("Grupos:");
+                ui.label(tx("ui-dialogos-grupos"));
                 indice_combo(ui, "grupo", &p, grupo);
             });
-            if ui.button("Desempilhar").clicked() {
+            if ui.button(tx("ui-dialogos-desempilhar")).clicked() {
                 match app.planilha.desempilhar(*valor, *grupo) {
                     Ok(v) => {
                         app.grade.registrar(p.colunas.clone());
                         app.alterada = true;
-                        app.sessao.avisar(format!("{} colunas novas.", v.len()));
+                        app.sessao
+                            .avisar(fx("ui-dialogos-colunas_novas", &[("v", vx(&v.len()))]));
                         return true;
                     }
                     Err(e) => app.sessao.falhar(e),
@@ -291,20 +298,20 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
         }
         Dialogo::Codificar { col, codigos, nome } => {
             ui.horizontal(|ui| {
-                ui.label("Coluna:");
+                ui.label(tx("ui-dialogos-coluna"));
                 indice_combo(ui, "col", &p, col);
             });
-            ui.label("Um código por linha, no formato  valor antigo = valor novo:");
+            ui.label(tx("ui-dialogos-um_codigo_por_linha_no"));
             ui.add(
                 egui::TextEdit::multiline(codigos)
                     .desired_rows(5)
                     .desired_width(320.0),
             );
             ui.horizontal(|ui| {
-                ui.label("Nome da coluna nova:");
+                ui.label(tx("ui-dialogos-nome_da_coluna_nova"));
                 ui.text_edit_singleline(nome);
             });
-            if ui.button("Codificar").clicked() {
+            if ui.button(tx("ui-dialogos-codificar")).clicked() {
                 let pares: Vec<(String, String)> = codigos
                     .lines()
                     .filter_map(|l| l.split_once('='))
@@ -312,7 +319,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                     .collect();
                 if pares.is_empty() {
                     app.sessao
-                        .falhar("Escreva ao menos um código (antigo = novo).");
+                        .falhar(tx("ui-dialogos-escreva_ao_menos_um_codigo"));
                     return false;
                 }
                 match app.planilha.codificar(*col, &pares, nome) {
@@ -328,7 +335,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
         }
         Dialogo::Subconjunto { col, op, valor } => {
             ui.horizontal(|ui| {
-                ui.label("Manter as linhas em que");
+                ui.label(tx("ui-dialogos-manter_as_linhas_em_que"));
                 indice_combo(ui, "col", &p, col);
                 egui::ComboBox::from_id_salt("op")
                     .selected_text(op.simbolo())
@@ -339,8 +346,8 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                     });
                 ui.add(egui::TextEdit::singleline(valor).desired_width(120.0));
             });
-            ui.weak("O subconjunto vira uma planilha nova, gravada na unidade.");
-            if ui.button("Criar subconjunto").clicked() {
+            ui.weak(tx("ui-dialogos-o_subconjunto_vira_uma_planilha"));
+            if ui.button(tx("ui-dialogos-criar_subconjunto")).clicked() {
                 match app.planilha.subconjunto(*col, *op, valor) {
                     Ok(s) => {
                         let n = s.linhas();
@@ -348,8 +355,10 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                         app.grade = crate::grade::Grade::default();
                         app.alterada = true;
                         app.gravar_planilha();
-                        app.sessao
-                            .avisar(format!("Subconjunto com {n} linha(s) gravado."));
+                        app.sessao.avisar(fx(
+                            "ui-dialogos-subconjunto_com_linha_s_gravado",
+                            &[("n", vx(&n))],
+                        ));
                         return true;
                     }
                     Err(e) => app.sessao.falhar(e),
@@ -359,11 +368,11 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
         }
         Dialogo::Ordenar { col, crescente } => {
             ui.horizontal(|ui| {
-                ui.label("Coluna:");
+                ui.label(tx("ui-dialogos-coluna"));
                 indice_combo(ui, "col", &p, col);
-                ui.checkbox(crescente, "crescente");
+                ui.checkbox(crescente, tx("ui-dialogos-crescente"));
             });
-            if ui.button("Ordenar").clicked() {
+            if ui.button(tx("ui-dialogos-ordenar")).clicked() {
                 app.grade.registrar(p.colunas.clone());
                 app.planilha.ordenar(*col, *crescente);
                 app.alterada = true;
@@ -372,21 +381,18 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             false
         }
         Dialogo::Calculadora { expressao, nome } => {
-            ui.label("Expressão (colunas pelo nome; nomes com espaço entre aspas simples):");
+            ui.label(tx("ui-dialogos-expressao_colunas_pelo_nome_nomes"));
             ui.add(egui::TextEdit::singleline(expressao).desired_width(380.0));
-            ui.weak(
-                "+ − × ÷ ^, abs, raiz, ln, log10, exp, arred(x; casas); da coluna inteira: \
-                 media, desvio, soma, min, max, n, mediana. Exemplo: (x − media(x)) / desvio(x)",
-            );
+            ui.weak(tx("ui-dialogos-abs_raiz_ln_log10_exp"));
             ui.horizontal(|ui| {
-                ui.label("Coluna de resultado:");
+                ui.label(tx("ui-dialogos-coluna_de_resultado"));
                 ui.text_edit_singleline(nome);
             });
             let previa = crate::calculadora::avaliar(expressao, &p);
             match &previa {
                 Ok(v) => {
                     let n = v.iter().flatten().count();
-                    ui.weak(format!("{n} valor(es) calculado(s)"));
+                    ui.weak(fx("ui-dialogos-valor_es_calculado_s", &[("n", vx(&n))]));
                 }
                 Err(e) if !expressao.trim().is_empty() => {
                     ui.colored_label(egui::Color32::from_rgb(230, 160, 40), e);
@@ -394,7 +400,10 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                 Err(_) => {}
             }
             if ui
-                .add_enabled(previa.is_ok(), egui::Button::new("Calcular"))
+                .add_enabled(
+                    previa.is_ok(),
+                    egui::Button::new(tx("ui-dialogos-calcular")),
+                )
                 .clicked()
             {
                 match app.planilha.calcular(expressao, nome) {
@@ -423,25 +432,21 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                     }
                 });
             ui.separator();
-            ui.button("Fechar").clicked()
+            ui.button(tx("ui-dialogos-fechar")).clicked()
         }
         Dialogo::Qualidade {
             ferramenta,
             marcadas,
         } => {
             marcadas.resize(p.colunas.len(), false);
-            ui.label(format!(
-                "{} é feita no UTSim Qualidade, a tela única da família para essa ferramenta.",
-                ferramenta.nome()
+            ui.label(fx(
+                "ui-dialogos-e_feita_no_utsim_qualidade",
+                &[("nome", vx(&ferramenta.nome()))],
             ));
             ui.label(ferramenta.onde());
             ui.add_space(4.0);
-            ui.weak(
-                "Os dados vão num CSV gravado na unidade (estatistica/para_qualidade/), e o \
-                 Qualidade abre um estudo com a ferramenta. Ao fechar o Qualidade, os \
-                 indicadores do estudo voltam para cá.",
-            );
-            ui.label("Colunas para o CSV, na ordem:");
+            ui.weak(tx("ui-dialogos-os_dados_vao_num_csv"));
+            ui.label(tx("ui-dialogos-colunas_para_o_csv_na"));
             for (m, c) in marcadas.iter_mut().zip(&p.colunas) {
                 ui.checkbox(m, &c.nome);
             }
@@ -453,14 +458,14 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                 .collect();
             let instalado = crate::qualidade::localizar().is_some();
             ui.weak(if instalado {
-                "UTSim Qualidade encontrado neste computador."
+                tx("ui-dialogos-utsim_qualidade_encontrado_neste_computador")
             } else {
-                "UTSim Qualidade não encontrado: instale pelo launcher. O CSV é gravado mesmo assim."
+                tx("ui-dialogos-utsim_qualidade_nao_encontrado_instale")
             });
             if ui
                 .add_enabled(
                     !cols.is_empty(),
-                    egui::Button::new("Abrir no Qualidade com estas colunas"),
+                    egui::Button::new(tx("ui-dialogos-abrir_no_qualidade_com_estas")),
                 )
                 .clicked()
             {
@@ -470,17 +475,17 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
         }
         Dialogo::Consolidado { titulo } => {
             ui.horizontal(|ui| {
-                ui.label("Título:");
+                ui.label(tx("ui-dialogos-titulo"));
                 ui.text_edit_singleline(titulo);
             });
-            ui.label(format!(
-                "{} análise(s) marcada(s) no histórico. Cada uma roda de novo com os dados de agora.",
-                app.marcadas.len()
+            ui.label(fx(
+                "ui-dialogos-analise_s_marcada_s_no",
+                &[("marcadas", vx(&app.marcadas.len()))],
             ));
             if ui
                 .add_enabled(
                     !app.marcadas.is_empty(),
-                    egui::Button::new("Gravar HTML e PDF"),
+                    egui::Button::new(tx("ui-dialogos-gravar_html_e_pdf")),
                 )
                 .clicked()
             {
@@ -493,12 +498,12 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             replicacoes,
             medicoes,
         } => {
-            ui.label("Arquivo .ron do UTSim: um modelo ou um experimento (cenários):");
+            ui.label(tx("ui-dialogos-arquivo_ron_do_utsim_um"));
             utsim_ui_tema::arquivos::campo(
                 ui,
                 caminho,
                 utsim_ui_tema::arquivos::Tipo::Abrir,
-                "Escolha o modelo do UTSim",
+                tx("ui-dialogos-escolha_o_modelo_do_utsim"),
                 &[utsim_ui_tema::arquivos::RON],
                 400.0,
             );
@@ -510,41 +515,38 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             match tipo {
                 Some(crate::simulacao::TipoArquivo::Modelo) => {
                     ui.horizontal(|ui| {
-                        ui.label("Replicações (vazio: as do modelo):");
+                        ui.label(tx("ui-dialogos-replicacoes_vazio_as_do_modelo"));
                         ui.add(egui::TextEdit::singleline(replicacoes).desired_width(60.0));
                     });
                     ui.radio_value(
                         medicoes,
                         false,
-                        "Indicadores: uma linha por replicação, uma coluna por indicador",
+                        tx("ui-dialogos-indicadores_uma_linha_por_replicacao"),
                     );
                     ui.radio_value(
                         medicoes,
                         true,
-                        "Medições de qualidade: uma linha por característica medida em cada peça",
+                        tx("ui-dialogos-medicoes_de_qualidade_uma_linha"),
                     );
                 }
                 Some(crate::simulacao::TipoArquivo::Experimento) => {
-                    ui.weak(
-                        "Uma linha por cenário e replicação, com as colunas dos fatores. Os \
-                         cenários usam as mesmas sementes: a comparação pode ser pareada.",
-                    );
+                    ui.weak(tx("ui-dialogos-uma_linha_por_cenario_e"));
                 }
                 None if c.is_file() => {
                     ui.colored_label(
                         egui::Color32::from_rgb(230, 160, 40),
-                        "O arquivo não é um modelo nem um experimento do UTSim.",
+                        tx("ui-dialogos-o_arquivo_nao_e_um"),
                     );
                 }
                 None => {}
             }
-            ui.weak(
-                "A planilha fica com a origem \"Simulado\", o caminho e o SHA-256 do modelo. \
-                 Modelos grandes podem levar alguns minutos.",
-            );
+            ui.weak(tx("ui-dialogos-a_planilha_fica_com_a"));
             let reps = replicacoes.trim().parse::<u32>().ok().filter(|r| *r > 0);
             if ui
-                .add_enabled(tipo.is_some(), egui::Button::new("Simular e abrir"))
+                .add_enabled(
+                    tipo.is_some(),
+                    egui::Button::new(tx("ui-dialogos-simular_e_abrir")),
+                )
                 .clicked()
             {
                 let leitura = if *medicoes {
@@ -558,22 +560,19 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             false
         }
         Dialogo::AbrirModelo { caminho } => {
-            ui.label("Modelo .ron do UTSim que recebe a proposta:");
+            ui.label(tx("ui-dialogos-modelo_ron_do_utsim_que"));
             utsim_ui_tema::arquivos::campo(
                 ui,
                 caminho,
                 utsim_ui_tema::arquivos::Tipo::Abrir,
-                "Escolha o modelo do UTSim",
+                tx("ui-dialogos-escolha_o_modelo_do_utsim"),
                 &[utsim_ui_tema::arquivos::RON],
                 400.0,
             );
             let c = PathBuf::from(caminho.trim().trim_matches('"'));
-            ui.weak(
-                "O app toma a trava do modelo: enquanto estiver aberto aqui, outro app ou \
-                 pessoa só lê. Se alguém já edita, ele abre só para leitura e diz quem.",
-            );
+            ui.weak(tx("ui-dialogos-o_app_toma_a_trava"));
             if ui
-                .add_enabled(c.is_file(), egui::Button::new("Abrir"))
+                .add_enabled(c.is_file(), egui::Button::new(tx("ui-dialogos-abrir")))
                 .clicked()
                 && app.abrir_modelo(&c)
             {
@@ -584,7 +583,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
         }
         Dialogo::AplicarDist { campo } => {
             let Some(m) = app.modelo.as_ref() else {
-                ui.label("Nenhum modelo aberto.");
+                ui.label(tx("ui-dialogos-nenhum_modelo_aberto"));
                 return false;
             };
             let campos = m.campos();
@@ -596,9 +595,9 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                     _ => None,
                 })
                 .unwrap_or_default();
-            ui.label(format!("Distribuição: {ron}"));
+            ui.label(fx("ui-dialogos-distribuicao", &[("ron", vx(&ron))]));
             if campos.is_empty() {
-                ui.label("O modelo não tem campos de distribuição.");
+                ui.label(tx("ui-dialogos-o_modelo_nao_tem_campos"));
                 return false;
             }
             *campo = (*campo).min(campos.len() - 1);
@@ -610,10 +609,14 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                         ui.selectable_value(campo, k, c);
                     }
                 });
-            ui.weak(format!(
-                "Hoje: {}",
-                m.dist_atual(&campos[*campo])
-                    .unwrap_or_else(|| "(vazio)".into())
+            ui.weak(fx(
+                "ui-dialogos-hoje",
+                &[(
+                    "vazio",
+                    vx(&m
+                        .dist_atual(&campos[*campo])
+                        .unwrap_or_else(|| "(vazio)".into())),
+                )],
             ));
             if let Some(a) = m.aviso_trava() {
                 ui.colored_label(egui::Color32::from_rgb(230, 160, 40), a);
@@ -621,7 +624,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             if ui
                 .add_enabled(
                     m.pode_editar(),
-                    egui::Button::new("Aplicar (desfaz na tela Modelo)"),
+                    egui::Button::new(tx("ui-dialogos-aplicar_desfaz_na_tela_modelo")),
                 )
                 .clicked()
             {
@@ -637,13 +640,13 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
 fn doe_criar(app: &mut App, ui: &mut egui::Ui, c: &mut crate::doe::Criar) -> bool {
     use crate::doe::{ALFAS, CORRIDAS_PB, PLANOS};
     egui::Grid::new("doe_criar").num_columns(2).show(ui, |ui| {
-        ui.label("Plano");
+        ui.label(tx("ui-dialogos-plano"));
         egui::ComboBox::from_id_salt("doe_plano")
             .width(220.0)
-            .selected_text(PLANOS[c.plano.min(2)])
+            .selected_text(tx(PLANOS[c.plano.min(2)]))
             .show_ui(ui, |ui| {
                 for (k, n) in PLANOS.iter().enumerate() {
-                    ui.selectable_value(&mut c.plano, k, *n);
+                    ui.selectable_value(&mut c.plano, k, tx(n));
                 }
             });
         ui.end_row();
@@ -653,21 +656,21 @@ fn doe_criar(app: &mut App, ui: &mut egui::Ui, c: &mut crate::doe::Criar) -> boo
             _ => (3, 5),
         };
         c.fatores = c.fatores.clamp(min, max);
-        ui.label("Fatores");
+        ui.label(tx("ui-dialogos-fatores"));
         ui.add(egui::DragValue::new(&mut c.fatores).range(min..=max));
         ui.end_row();
-        ui.label("Nomes dos fatores");
+        ui.label(tx("ui-dialogos-nomes_dos_fatores"));
         ui.add(
             egui::TextEdit::singleline(&mut c.nomes)
-                .hint_text("separados por vírgula (vazio: A, B, C...)")
+                .hint_text(tx("ui-dialogos-separados_por_virgula_vazio_a"))
                 .desired_width(220.0),
         );
         ui.end_row();
         if c.plano == 0 {
-            ui.label("Corridas");
+            ui.label(tx("ui-dialogos-corridas"));
             let rotulo = |n: usize| {
                 if n == 0 {
-                    "o menor que cabe".to_string()
+                    tx("ui-dialogos-o_menor_que_cabe").to_string()
                 } else {
                     n.to_string()
                 }
@@ -683,55 +686,57 @@ fn doe_criar(app: &mut App, ui: &mut egui::Ui, c: &mut crate::doe::Criar) -> boo
             ui.end_row();
         }
         if c.plano == 1 {
-            ui.label("Pontos axiais");
+            ui.label(tx("ui-dialogos-pontos_axiais"));
             egui::ComboBox::from_id_salt("doe_alfa")
                 .width(220.0)
-                .selected_text(ALFAS[c.alfa.min(2)])
+                .selected_text(tx(ALFAS[c.alfa.min(2)]))
                 .show_ui(ui, |ui| {
                     for (k, n) in ALFAS.iter().enumerate() {
-                        ui.selectable_value(&mut c.alfa, k, *n);
+                        ui.selectable_value(&mut c.alfa, k, tx(n));
                     }
                 });
             ui.end_row();
         }
-        ui.label("Pontos centrais");
+        ui.label(tx("ui-dialogos-pontos_centrais"));
         ui.add(egui::DragValue::new(&mut c.centros).range(0..=20));
         ui.end_row();
-        ui.label("Semente da ordem");
+        ui.label(tx("ui-dialogos-semente_da_ordem"));
         ui.add(egui::DragValue::new(&mut c.semente));
         ui.end_row();
     });
     let plano = c.gerar();
     match &plano {
         Ok(d) => {
-            let mut t = format!("{} corridas", d.points.len());
+            let mut t = fx("ui-dialogos-corridas-2", &[("points", vx(&d.points.len()))]);
             if let Some(a) = d.alpha {
-                t.push_str(&format!(", α = {}", crate::planilha::fmt(a)));
+                t.push_str(&fx(
+                    "ui-dialogos-texto",
+                    &[("a", vx(&crate::planilha::fmt(a)))],
+                ));
             }
             if d.blocks > 1 {
-                t.push_str(&format!(", {} blocos", d.blocks));
+                t.push_str(&fx("ui-dialogos-blocos", &[("blocks", vx(&d.blocks))]));
             }
             ui.label(t);
             if c.plano == 0 && c.centros == 0 && d.points.len() <= c.fatores + 1 {
-                ui.weak(
-                    "Sem graus de liberdade para o erro: acrescente pontos centrais ou mais corridas para analisar os efeitos.",
-                );
+                ui.weak(tx("ui-dialogos-sem_graus_de_liberdade_para"));
             }
         }
         Err(e) => {
             ui.colored_label(egui::Color32::from_rgb(230, 160, 40), e);
         }
     }
-    ui.weak(
-        "A planilha nova traz as corridas em ordem de execução, os fatores codificados (−1 e +1 nos níveis baixo e alto, 0 no centro) e a coluna Resposta para preencher.",
-    );
+    ui.weak(tx("ui-dialogos-a_planilha_nova_traz_as"));
     if app.alterada {
         ui.colored_label(
             egui::Color32::from_rgb(230, 160, 40),
-            "A planilha aberta tem mudanças não gravadas: grave antes, ou elas se perdem.",
+            tx("ui-dialogos-a_planilha_aberta_tem_mudancas"),
         );
     }
-    ui.add_enabled(plano.is_ok(), egui::Button::new("Criar planilha"))
-        .clicked()
+    ui.add_enabled(
+        plano.is_ok(),
+        egui::Button::new(tx("ui-dialogos-criar_planilha")),
+    )
+    .clicked()
         && app.criar_doe(c)
 }

@@ -7,6 +7,7 @@
 //! numa delas cria as linhas e colunas que faltam.
 
 use crate::planilha::{Coluna, Planilha, Tipo, inferir};
+use crate::texto::{fx, tx, vx};
 
 /// Linhas e colunas vazias mostradas além dos dados.
 pub const LINHAS_EXTRA: usize = 60;
@@ -372,13 +373,13 @@ impl Grade {
             return Ok(());
         }
         if nome.is_empty() {
-            return Err("o nome da coluna não pode ficar vazio".into());
+            return Err(tx("grade-o_nome_da_coluna_nao").into());
         }
         // Cria as colunas que faltam numa cópia: os nomes automáticos delas também contam.
         let mut nova = p.clone();
         Grade::garantir(&mut nova, Pos::new(0, col));
         if nova.indice(nome).is_some_and(|i| i != col) {
-            return Err(format!("já existe uma coluna '{nome}'"));
+            return Err(fx("grade-ja_existe_uma_coluna", &[("nome", vx(&nome))]));
         }
         nova.renomear(col, nome)?;
         self.guardar(p);

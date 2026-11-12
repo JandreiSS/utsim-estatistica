@@ -2,6 +2,7 @@
 //! a aba "Dados" com o cabeçalho e as células (números como números, o resto como texto) e
 //! a aba "Origem" com a origem dos dados, o hash e o momento da exportação.
 
+use crate::texto::{fx, tx, vx};
 use std::path::{Path, PathBuf};
 
 use rust_xlsxwriter::{Format, Workbook};
@@ -9,7 +10,7 @@ use rust_xlsxwriter::{Format, Workbook};
 use crate::planilha::{Planilha, Tipo, numero};
 
 fn erro(e: rust_xlsxwriter::XlsxError) -> String {
-    format!("não consegui montar o xlsx: {e}")
+    fx("exportar-nao_consegui_montar_o_xlsx", &[("e", vx(&e))])
 }
 
 /// Os bytes do xlsx da planilha. Linhas todas vazias no fim ficam de fora.
@@ -19,7 +20,7 @@ pub fn xlsx(p: &Planilha, emitido: &str) -> Result<Vec<u8>, String> {
     let mut wb = Workbook::new();
     let negrito = Format::new().set_bold();
     let dados = wb.add_worksheet();
-    dados.set_name("Dados").map_err(erro)?;
+    dados.set_name(tx("exportar-dados")).map_err(erro)?;
     for (j, c) in q.colunas.iter().enumerate() {
         let col = j as u16;
         dados
@@ -39,13 +40,13 @@ pub fn xlsx(p: &Planilha, emitido: &str) -> Result<Vec<u8>, String> {
         dados.set_column_width(col, 14).map_err(erro)?;
     }
     let origem = wb.add_worksheet();
-    origem.set_name("Origem").map_err(erro)?;
+    origem.set_name(tx("exportar-origem")).map_err(erro)?;
     let linhas = [
-        ("Planilha", q.nome.clone()),
-        ("Origem dos dados", q.origem.texto()),
-        ("SHA-256 dos dados", q.hash()),
-        ("Exportada em", emitido.to_string()),
-        ("Programa", crate::TITULO.to_string()),
+        (tx("exportar-planilha"), q.nome.clone()),
+        (tx("exportar-origem_dos_dados"), q.origem.texto()),
+        (tx("exportar-sha_256_dos_dados"), q.hash()),
+        (tx("exportar-exportada_em"), emitido.to_string()),
+        (tx("exportar-programa"), crate::TITULO.to_string()),
     ];
     for (i, (k, v)) in linhas.iter().enumerate() {
         origem

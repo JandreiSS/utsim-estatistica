@@ -17,6 +17,8 @@ path = "src/lib.rs"
 
 [dependencies]
 utsim-stats.workspace = true
+# Os textos nas cinco línguas (idiomas/*/estatistica.ftl).
+utsim-idiomas.workspace = true
 # Plackett-Burman, composto central, Box-Behnken e desejabilidade (menu DOE, etapa E3).
 utsim-doe.workspace = true
 utsim-quality.workspace = true
