@@ -1,9 +1,12 @@
 //! Capacidade, cartas de controle e MSA abrem no UTSim Qualidade (decisão D3 e regra 2 da
 //! integração da família: a ferramenta fica num lugar só). O Estatística grava as colunas
 //! escolhidas num CSV, grava o pedido `abrir_ferramenta` de `utsim-troca` em
-//! `estatistica/pedidos/` da unidade e abre o Qualidade com `--utsim-pedido=<arquivo>`. O
-//! Qualidade cria um estudo com a ferramenta e os dados e, ao fechar, grava a resposta ao
-//! lado do pedido; o Estatística a lê e mostra os indicadores ([`resultado_da_resposta`]).
+//! `estatistica/pedidos/<autor>/` da unidade e abre o Qualidade com
+//! `--utsim-pedido=<arquivo>`. O Qualidade cria um estudo com a ferramenta e os dados e, ao
+//! fechar, grava a resposta ao lado do pedido. O Estatística a lê e mostra os indicadores
+//! ([`resultado_da_resposta`]), mesmo que tenha sido fechado antes: ao abrir a unidade, os
+//! pedidos da pasta do autor voltam a esperar ([`pendentes`]). Lido, o par pedido e
+//! resposta vai para `lidos/` ([`arquivar`]).
 
 use std::path::{Path, PathBuf};
 
@@ -203,9 +206,66 @@ pub fn pedido(
     Ok(p)
 }
 
-/// A pasta dos pedidos do Estatística na unidade.
-pub fn pasta_pedidos(raiz: &Path) -> PathBuf {
-    raiz.join("estatistica").join("pedidos")
+/// A pasta dos pedidos de um autor na unidade (cada pessoa lê só as respostas dela).
+/// O nome é o do autor simplificado mais o começo do SHA-256 do nome exato, para "Ana
+/// Lima" e "Ana-Lima" não dividirem a pasta.
+pub fn pasta_pedidos(raiz: &Path, autor: &str) -> PathBuf {
+    let autor = autor.trim();
+    let a = if autor.is_empty() {
+        "sem_autor".to_string()
+    } else {
+        let h = crate::importar::sha256(autor.as_bytes());
+        format!("{}_{}", crate::relatorio::nome_arquivo(autor), &h[..8])
+    };
+    raiz.join("estatistica").join("pedidos").join(a)
+}
+
+/// Os pedidos ainda sem resposta lida numa pasta de pedidos (os de `lidos/` ficam de
+/// fora). Arquivos que não são pedidos válidos são ignorados.
+pub fn pendentes(pasta: &Path) -> Vec<utsim_troca::Pedido> {
+    let Ok(ler) = std::fs::read_dir(pasta) else {
+        return Vec::new();
+    };
+    let mut v: Vec<(PathBuf, utsim_troca::Pedido)> = ler
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|c| {
+            c.is_file()
+                && c.file_name()
+                    .is_some_and(|n| n.to_string_lossy().ends_with(utsim_troca::SUFIXO_PEDIDO))
+        })
+        .filter_map(|c| utsim_troca::Pedido::ler(&c).ok().map(|p| (c, p)))
+        .filter_map(|(c, mut p)| {
+            // A resposta é procurada nesta pasta, não no caminho gravado: a unidade pode
+            // estar aberta noutro computador, noutra letra de disco.
+            let nome = p.resposta.as_deref()?.file_name()?.to_owned();
+            p.resposta = Some(pasta.join(nome));
+            Some((c, p))
+        })
+        .collect();
+    v.sort_by(|a, b| a.0.cmp(&b.0));
+    v.into_iter().map(|(_, p)| p).collect()
+}
+
+/// Move a resposta e o pedido para `lidos/`, na pasta do pedido, para não ler de novo. A
+/// resposta vai primeiro: se o pedido não puder ser movido, ele fica sem resposta e não é
+/// lido duas vezes.
+pub fn arquivar(p: &utsim_troca::Pedido) -> Result<(), String> {
+    let Some(resposta) = p.resposta.as_deref() else {
+        return Ok(());
+    };
+    let Some(pasta) = resposta.parent() else {
+        return Ok(());
+    };
+    let lidos = pasta.join("lidos");
+    std::fs::create_dir_all(&lidos).map_err(|e| format!("{}: {e}", lidos.display()))?;
+    for c in [resposta.to_path_buf(), pasta.join(p.nome_arquivo())] {
+        if let Some(n) = c.file_name()
+            && c.is_file()
+        {
+            std::fs::rename(&c, lidos.join(n)).map_err(|e| format!("{}: {e}", c.display()))?;
+        }
+    }
+    Ok(())
 }
 
 fn texto_json(v: &serde_json::Value) -> String {

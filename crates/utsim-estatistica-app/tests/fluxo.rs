@@ -320,12 +320,23 @@ fn pedido_ao_qualidade_e_a_resposta_voltam() {
     let tempo = app.planilha.indice("tempo").unwrap();
     app.enviar_qualidade(Ferramenta::Capacidade, &[tempo])
         .expect("CSV gravado");
-    // O pedido fica gravado na unidade mesmo com a abertura dos apps desligada.
-    let pasta = dir
-        .path()
-        .join("unidade")
-        .join("estatistica")
-        .join("pedidos");
+    // O pedido fica gravado na pasta da autora, esperando a resposta.
+    let pasta = utsim_estatistica_app::qualidade::pasta_pedidos(
+        app.sessao.unidade.as_ref().unwrap().raiz(),
+        "Ana",
+    );
+    assert!(
+        pasta.starts_with(
+            dir.path()
+                .join("unidade")
+                .join("estatistica")
+                .join("pedidos")
+        )
+    );
+    assert_ne!(
+        utsim_estatistica_app::qualidade::pasta_pedidos(dir.path(), "Ana Lima"),
+        utsim_estatistica_app::qualidade::pasta_pedidos(dir.path(), "Ana-Lima"),
+    );
     let arquivo = std::fs::read_dir(&pasta)
         .unwrap()
         .map(|e| e.unwrap().path())
@@ -334,10 +345,19 @@ fn pedido_ao_qualidade_e_a_resposta_voltam() {
     let pedido = utsim_troca::Pedido::ler(&arquivo).unwrap();
     pedido.conferir_entrada().unwrap();
     assert_eq!(pedido.acao, utsim_troca::acao::ABRIR_FERRAMENTA);
-    app.aguardando.push(pedido.clone());
+    assert_eq!(app.aguardando.len(), 1);
     // Sem resposta ainda: continua esperando.
     assert_eq!(app.conferir_respostas(), 0);
     assert_eq!(app.aguardando.len(), 1);
+    // O Estatística fecha antes do Qualidade: ao reabrir a unidade, o pedido volta a esperar.
+    drop(app);
+    let mut app = App::new(Some(dir.path().join("cfg.json")));
+    app.abrir_apps = false;
+    assert!(app.sessao.abrir(&dir.path().join("unidade"), "Ana"));
+    app.varrer_pedidos();
+    assert_eq!(app.aguardando.len(), 1);
+    app.varrer_pedidos();
+    assert_eq!(app.aguardando.len(), 1, "varrer de novo não duplica");
     let mut r = utsim_troca::Resposta::nova(
         &pedido,
         utsim_troca::Estado::Concluido,
@@ -365,6 +385,15 @@ fn pedido_ao_qualidade_e_a_resposta_voltam() {
     r.gravar(pedido.resposta.as_ref().unwrap()).unwrap();
     assert_eq!(app.conferir_respostas(), 1);
     assert!(app.aguardando.is_empty());
+    // Lidos, pedido e resposta vão para lidos/ e não voltam numa nova abertura.
+    assert!(!arquivo.exists());
+    assert!(
+        pasta
+            .join("lidos")
+            .join(arquivo.file_name().unwrap())
+            .is_file()
+    );
+    assert!(utsim_estatistica_app::qualidade::pendentes(&pasta).is_empty());
     match &app.dialogo {
         Some(utsim_estatistica_app::app::Dialogo::RespostaQualidade { resultado, .. }) => {
             assert_eq!(resultado.conclusao, "processo capaz por pouco");

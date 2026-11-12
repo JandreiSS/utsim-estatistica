@@ -138,6 +138,8 @@ pub struct App {
     pub aguardando: Vec<utsim_troca::Pedido>,
     /// A última conferência das respostas.
     conferido: Option<std::time::Instant>,
+    /// A pasta de pedidos já varrida (ao abrir a unidade, os pendentes voltam a esperar).
+    varrido: Option<PathBuf>,
     /// O modelo do UTSim aberto (com a trava, ou só de leitura).
     pub modelo: Option<ModeloAberto>,
     /// Uma simulação rodando em segundo plano: o arquivo e o canal do resultado.
@@ -168,6 +170,7 @@ impl App {
             abrir_apps: true,
             aguardando: Vec::new(),
             conferido: None,
+            varrido: None,
             modelo: None,
             simulando: None,
             versao_lida: u64::MAX,
@@ -458,10 +461,19 @@ impl App {
             }
             match utsim_troca::Resposta::ler(&p) {
                 Ok(None) => self.aguardando.push(p),
-                // Um arquivo gerado ainda sendo gravado: tenta de novo na próxima vez.
-                Err(utsim_troca::Erro::Io(..)) => self.aguardando.push(p),
+                // Arquivo ainda chegando pela sincronização, pela metade ou preso: tenta de
+                // novo na próxima vez.
+                Err(
+                    utsim_troca::Erro::Io(..)
+                    | utsim_troca::Erro::Pasta(..)
+                    | utsim_troca::Erro::Json(..),
+                ) => self.aguardando.push(p),
                 Ok(Some(r)) => {
                     chegaram += 1;
+                    if let Err(e) = crate::qualidade::arquivar(&p) {
+                        self.sessao
+                            .falhar(format!("Resposta lida, mas não arquivada: {e}"));
+                    }
                     let nome = p.ferramenta.clone().unwrap_or_else(|| "estudo".into());
                     match r.estado {
                         utsim_troca::Estado::Concluido => {
@@ -486,6 +498,7 @@ impl App {
                 }
                 Err(e) => {
                     chegaram += 1;
+                    let _ = crate::qualidade::arquivar(&p);
                     self.sessao.falhar(format!(
                         "A resposta do UTSim Qualidade não pôde ser lida: {e}"
                     ));
@@ -495,7 +508,29 @@ impl App {
         chegaram
     }
 
+    /// Ao abrir uma unidade (ou trocar de autor), os pedidos da pasta do autor ainda sem
+    /// resposta lida voltam a esperar: a resposta gravada com o Estatística fechado é lida
+    /// agora.
+    pub fn varrer_pedidos(&mut self) {
+        let Some(raiz) = self.sessao.unidade.as_ref().map(|u| u.raiz().to_path_buf()) else {
+            self.varrido = None;
+            return;
+        };
+        let pasta = crate::qualidade::pasta_pedidos(&raiz, &self.autor());
+        if self.varrido.as_ref() == Some(&pasta) {
+            return;
+        }
+        for p in crate::qualidade::pendentes(&pasta) {
+            if !self.aguardando.iter().any(|a| a.id == p.id) {
+                self.aguardando.push(p);
+            }
+        }
+        self.varrido = Some(pasta);
+        self.conferido = None;
+    }
+
     fn receber_respostas(&mut self, ctx: &egui::Context) {
+        self.varrer_pedidos();
         if self.aguardando.is_empty() {
             return;
         }
@@ -826,22 +861,26 @@ impl App {
         };
         match crate::qualidade::gravar_csv(&raiz, &nome, &texto) {
             Ok(c) => {
+                let pasta = crate::qualidade::pasta_pedidos(&raiz, &self.autor());
                 let aberto = crate::qualidade::pedido(f, &c, &raiz, sub).and_then(|mut p| {
-                    let arquivo = p
-                        .gravar(&crate::qualidade::pasta_pedidos(&raiz))
-                        .map_err(|e| e.to_string())?;
-                    if !self.abrir_apps {
-                        return Err("abrir o UTSim Qualidade está desligado".into());
+                    let arquivo = p.gravar(&pasta).map_err(|e| e.to_string())?;
+                    // Com a abertura desligada (testes), o pedido fica esperando do mesmo jeito.
+                    if self.abrir_apps
+                        && let Err(e) =
+                            crate::qualidade::abrir(&utsim_troca::Pedido::argumentos(&arquivo))
+                    {
+                        // Sem o Qualidade aberto não vem resposta: o pedido não fica pendente.
+                        let _ = std::fs::remove_file(&arquivo);
+                        return Err(e);
                     }
-                    crate::qualidade::abrir(&utsim_troca::Pedido::argumentos(&arquivo))?;
                     self.aguardando.push(p);
                     Ok(())
                 });
                 let msg = match aberto {
                     Ok(()) => format!(
                         "CSV gravado em {}; o UTSim Qualidade foi aberto com o pedido de {}. \
-                         Os indicadores voltam para cá quando você fechar o Qualidade \
-                         (com o Estatística aberto).",
+                         Os indicadores voltam para cá quando você fechar o Qualidade (ou na \
+                         próxima vez que abrir esta unidade).",
                         c.display(),
                         f.nome()
                     ),
