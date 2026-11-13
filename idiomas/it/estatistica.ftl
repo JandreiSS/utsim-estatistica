@@ -793,3 +793,17 @@ ui-resultado-atipicos = anomali
 ui-resultado-valor = valore
 ui-resultado-dados = dati
 ui-resultado-pontos = punti
+doe-baixo_menor_que_alto = { $n }: il livello basso deve essere minore di quello alto
+doe-falta_um_nivel = { $n }: compila entrambi i livelli (basso e alto) o nessuno
+doe-fator_igual = { $n } = { $v }
+doe-fator_sem_niveis_fora_do_centro = La colonna { $n } non ha i livelli del piano e non è centrata sullo zero: l'analisi la legge come codificata (−1 e +1). Se è in unità di processo, crea il piano con i livelli di processo o codifica la colonna.
+doe-melhor_ponto_no_processo = punto migliore nel processo: { $n }
+doe-nivel_invalido = livello non valido: '{ $t }' (separa i livelli con il punto e virgola)
+doe-nivel_no_processo = livello nel processo
+doe-no_processo = ; nel processo: { $ponto }
+doe-ponto_estacionario_no_processo = punto stazionario nel processo: { $n }
+doe-um_nivel_por_fator = indica un livello per fattore ({ $k }), separati da punto e virgola; ricevuti { $n }
+ui-dialogos-com_os_niveis_no_processo = Con i livelli di processo compilati, i fattori sono nelle unità del processo; le analisi DOE li codificano da sole e mostrano il punto trovato in entrambe le scale.
+ui-dialogos-niveis_separados_por_ponto_e_virgula = separati da punto e virgola (vuoto: codificato)
+ui-dialogos-nivel_alto_no_processo = Livello alto (+1) nel processo
+ui-dialogos-nivel_baixo_no_processo = Livello basso (−1) nel processo
