@@ -666,6 +666,20 @@ fn doe_criar(app: &mut App, ui: &mut egui::Ui, c: &mut crate::doe::Criar) -> boo
                 .desired_width(220.0),
         );
         ui.end_row();
+        ui.label(tx("ui-dialogos-nivel_baixo_no_processo"));
+        ui.add(
+            egui::TextEdit::singleline(&mut c.baixos)
+                .hint_text(tx("ui-dialogos-niveis_separados_por_ponto_e_virgula"))
+                .desired_width(220.0),
+        );
+        ui.end_row();
+        ui.label(tx("ui-dialogos-nivel_alto_no_processo"));
+        ui.add(
+            egui::TextEdit::singleline(&mut c.altos)
+                .hint_text(tx("ui-dialogos-niveis_separados_por_ponto_e_virgula"))
+                .desired_width(220.0),
+        );
+        ui.end_row();
         if c.plano == 0 {
             ui.label(tx("ui-dialogos-corridas"));
             let rotulo = |n: usize| {
@@ -727,6 +741,7 @@ fn doe_criar(app: &mut App, ui: &mut egui::Ui, c: &mut crate::doe::Criar) -> boo
         }
     }
     ui.weak(tx("ui-dialogos-a_planilha_nova_traz_as"));
+    ui.weak(tx("ui-dialogos-com_os_niveis_no_processo"));
     if app.alterada {
         ui.colored_label(
             egui::Color32::from_rgb(230, 160, 40),

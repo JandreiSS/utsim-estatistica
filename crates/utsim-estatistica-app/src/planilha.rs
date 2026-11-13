@@ -103,6 +103,11 @@ pub struct Coluna {
     /// O tipo foi escolhido à mão: a grade não o deduz de novo dos valores.
     #[serde(default)]
     pub tipo_fixo: bool,
+    /// Os níveis no processo (baixo, alto) de um fator criado pelo DOE, o que vale −1 e +1:
+    /// as análises do DOE codificam a coluna antes de ajustar o modelo. Ficam na própria
+    /// coluna para acompanhá-la ao renomear, remover, desfazer e copiar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub niveis_doe: Option<(f64, f64)>,
 }
 
 impl Coluna {
@@ -112,6 +117,7 @@ impl Coluna {
             tipo,
             celulas,
             tipo_fixo: false,
+            niveis_doe: None,
         }
     }
 }
@@ -714,6 +720,12 @@ impl Planilha {
             for s in &c.celulas {
                 h.update(s.trim().as_bytes());
                 h.update([0x1f]);
+            }
+            // Os níveis do DOE mudam a análise; sem eles o hash fica o de antes.
+            if let Some((b, a)) = c.niveis_doe {
+                h.update([0x1d]);
+                h.update(b.to_le_bytes());
+                h.update(a.to_le_bytes());
             }
             h.update([0x1e]);
         }

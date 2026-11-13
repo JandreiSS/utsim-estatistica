@@ -3,7 +3,10 @@
 //! Box-Behnken) como uma planilha nova com as corridas em ordem de execução e a coluna da
 //! resposta para preencher; analisar a superfície de resposta (modelo de primeira ou de
 //! segunda ordem, ponto estacionário); e achar o melhor ponto de uma ou duas respostas pela
-//! desejabilidade. Os fatores ficam codificados (`−1`, `0`, `+1`, `±α`).
+//! desejabilidade. Os fatores ficam codificados (`−1`, `0`, `+1`, `±α`) ou, quando o plano
+//! recebe os níveis baixo e alto de cada fator, nas unidades do processo: cada coluna guarda
+//! os seus níveis (`Coluna::niveis_doe`) e as análises a codificam antes de ajustar o modelo,
+//! mostrando o ponto achado nas duas escalas.
 
 use crate::texto::{fx, tx, vx};
 use utsim_doe::{
@@ -11,7 +14,7 @@ use utsim_doe::{
 };
 
 use crate::analise::{Grafico, NIVEL, Pedido, Resultado, Tabela};
-use crate::planilha::{Coluna, Planilha, Tipo, fmt};
+use crate::planilha::{Coluna, Planilha, Tipo, fmt, numero};
 
 /// Os planos que o diálogo oferece (chaves de `estatistica.ftl`: `tx` na tela).
 pub const PLANOS: [&str; 3] = [
@@ -57,6 +60,10 @@ pub struct Criar {
     pub semente: u64,
     /// Os nomes dos fatores separados por vírgula (vazio: A, B, C...).
     pub nomes: String,
+    /// Os níveis baixos (−1) no processo, separados por ponto e vírgula (vazio: codificado).
+    pub baixos: String,
+    /// Os níveis altos (+1) no processo, separados por ponto e vírgula.
+    pub altos: String,
 }
 
 impl Default for Criar {
@@ -69,13 +76,16 @@ impl Default for Criar {
             corridas: 0,
             semente: 1,
             nomes: String::new(),
+            baixos: String::new(),
+            altos: String::new(),
         }
     }
 }
 
 impl Criar {
-    /// Gera o plano pedido.
+    /// Gera o plano pedido (e confere os níveis no processo).
     pub fn gerar(&self) -> Result<utsim_doe::Design, String> {
+        self.niveis()?;
         match self.plano {
             0 => utsim_doe::plackett_burman(
                 self.fatores,
@@ -116,6 +126,56 @@ impl Criar {
             })
             .collect()
     }
+
+    /// Os níveis (baixo, alto) no processo de cada fator; `None` deixa o fator codificado.
+    /// Os dois campos usam ponto e vírgula para separar, porque a vírgula pode ser decimal.
+    pub fn niveis(&self) -> Result<Vec<Option<(f64, f64)>>, String> {
+        let k = self.fatores;
+        let ler = |s: &str| -> Result<Vec<Option<f64>>, String> {
+            if s.trim().is_empty() {
+                return Ok(Vec::new());
+            }
+            let v: Vec<Option<f64>> = s
+                .split(';')
+                .map(|t| {
+                    let t = t.trim();
+                    if t.is_empty() {
+                        Ok(None)
+                    } else if t.contains(char::is_whitespace) {
+                        // "150 1" seria lido como 1501: recusa em vez de adivinhar.
+                        Err(fx("doe-nivel_invalido", &[("t", vx(&t))]))
+                    } else {
+                        numero(t)
+                            .filter(|v| v.is_finite())
+                            .map(Some)
+                            .ok_or_else(|| fx("doe-nivel_invalido", &[("t", vx(&t))]))
+                    }
+                })
+                .collect::<Result<_, _>>()?;
+            // Um nível por fator: "150, 1" com dois fatores (vírgula no lugar do ponto e
+            // vírgula) viraria um só número.
+            if v.len() != k {
+                return Err(fx(
+                    "doe-um_nivel_por_fator",
+                    &[("k", vx(&k)), ("n", vx(&v.len()))],
+                ));
+            }
+            Ok(v)
+        };
+        let (b, a) = (ler(&self.baixos)?, ler(&self.altos)?);
+        let nomes = self.nomes_dos_fatores();
+        (0..self.fatores)
+            .map(|i| {
+                let n = &nomes[i];
+                match (b.get(i).copied().flatten(), a.get(i).copied().flatten()) {
+                    (None, None) => Ok(None),
+                    (Some(lo), Some(hi)) if lo < hi => Ok(Some((lo, hi))),
+                    (Some(_), Some(_)) => Err(fx("doe-baixo_menor_que_alto", &[("n", vx(&n))])),
+                    _ => Err(fx("doe-falta_um_nivel", &[("n", vx(&n))])),
+                }
+            })
+            .collect()
+    }
 }
 
 /// Os nomes das colunas fixas da planilha do plano: um fator não pode usá-los.
@@ -136,6 +196,117 @@ fn codificado(v: f64) -> String {
     let r = (v * 1e6).round() / 1e6;
     let r = if r == 0.0 { 0.0 } else { r };
     format!("{r}")
+}
+
+/// Um nível no processo na planilha: com ponto e até dez algarismos significativos.
+fn no_processo(v: f64) -> String {
+    if v == 0.0 || !v.is_finite() {
+        return codificado(v);
+    }
+    let casas = (9 - v.abs().log10().floor() as i32).clamp(0, 15);
+    let m = 10f64.powi(casas);
+    let r = (v * m).round() / m;
+    let r = if r == 0.0 { 0.0 } else { r };
+    format!("{r}")
+}
+
+/// Os fatores das colunas que têm níveis no processo; as outras ficam como estão.
+fn fatores_do_processo(p: &Planilha, fi: &[usize]) -> Vec<Option<utsim_doe::Factor>> {
+    fi.iter()
+        .map(|&i| {
+            let c = &p.colunas[i];
+            c.niveis_doe
+                .map(|(b, a)| utsim_doe::Factor::new(&c.nome, b, a))
+                .filter(|f| f.check().is_ok())
+        })
+        .collect()
+}
+
+/// Uma coluna sem níveis cujos valores ficam todos de um lado do zero não parece codificada
+/// (um plano exportado e reimportado perde os níveis, por exemplo).
+fn aviso_sem_niveis(
+    r: &mut Resultado,
+    x: &[Vec<f64>],
+    fs: &[Option<utsim_doe::Factor>],
+    nomes: &[String],
+) {
+    for (i, (f, n)) in fs.iter().zip(nomes).enumerate() {
+        if f.is_some() {
+            continue;
+        }
+        let (lo, hi) = x
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), l| {
+                (lo.min(l[i]), hi.max(l[i]))
+            });
+        if lo > 0.0 || hi < 0.0 {
+            r.avisos
+                .push(fx("doe-fator_sem_niveis_fora_do_centro", &[("n", vx(&n))]));
+        }
+    }
+}
+
+/// Codifica, linha a linha, as colunas que estão em unidades do processo.
+fn codificar(x: &mut [Vec<f64>], fs: &[Option<utsim_doe::Factor>]) {
+    for linha in x.iter_mut() {
+        for (v, f) in linha.iter_mut().zip(fs) {
+            if let Some(f) = f {
+                *v = f.coded(*v);
+            }
+        }
+    }
+}
+
+/// O nível no processo de um ponto codificado (`—` no fator sem níveis).
+fn nivel_processo(f: &Option<utsim_doe::Factor>, coded: f64) -> String {
+    f.as_ref()
+        .map_or_else(|| "—".to_string(), |f| fmt(f.natural(coded)))
+}
+
+/// A tabela de um ponto: fator e nível codificado, mais o nível no processo quando há.
+fn tabela_do_ponto(
+    titulo: String,
+    nomes: &[String],
+    coded: &[f64],
+    fs: &[Option<utsim_doe::Factor>],
+) -> Tabela {
+    let processo = fs.iter().any(Option::is_some);
+    let mut cabecalho = vec![tx("doe-fator").into(), tx("doe-nivel_codificado").into()];
+    if processo {
+        cabecalho.push(tx("doe-nivel_no_processo").into());
+    }
+    let mut t = Tabela {
+        titulo,
+        cabecalho,
+        linhas: Vec::new(),
+    };
+    for ((n, v), f) in nomes.iter().zip(coded).zip(fs) {
+        let mut l = vec![n.clone(), fmt(*v)];
+        if processo {
+            l.push(nivel_processo(f, *v));
+        }
+        t.linhas.push(l);
+    }
+    t
+}
+
+/// Os valores do ponto no processo (para o histórico e os testes) e o texto da conclusão.
+fn ponto_no_processo(
+    r: &mut Resultado,
+    chave: &str,
+    nomes: &[String],
+    coded: &[f64],
+    fs: &[Option<utsim_doe::Factor>],
+) -> Option<String> {
+    let mut partes = Vec::new();
+    for ((n, v), f) in nomes.iter().zip(coded).zip(fs) {
+        if let Some(f) = f {
+            let x = f.natural(*v);
+            r.valores.push((fx(chave, &[("n", vx(&n))]), x));
+            partes.push(fx("doe-fator_igual", &[("n", vx(&n)), ("v", vx(&fmt(x)))]));
+        }
+    }
+    (!partes.is_empty()).then(|| partes.join("; "))
 }
 
 /// A planilha do plano: ordem padrão, ordem de execução, bloco, tipo do ponto, os fatores
@@ -159,6 +330,7 @@ pub fn planilha(c: &Criar, d: &utsim_doe::Design) -> Planilha {
         nome,
         ..Planilha::default()
     };
+    let niveis = c.niveis().unwrap_or_else(|_| vec![None; d.k]);
     let seq = d.run_sequence();
     let col = |f: &dyn Fn(&utsim_doe::Point) -> String| -> Vec<String> {
         seq.iter().map(|x| f(x)).collect()
@@ -191,11 +363,26 @@ pub fn planilha(c: &Criar, d: &utsim_doe::Design) -> Planilha {
         }),
     ));
     for (i, n) in c.nomes_dos_fatores().iter().enumerate() {
-        p.acrescentar(Coluna::nova(
-            n,
-            Tipo::Numero,
-            col(&|x| codificado(x.coded[i])),
-        ));
+        match niveis.get(i).copied().flatten() {
+            Some((baixo, alto)) => {
+                let f = utsim_doe::Factor::new(n, baixo, alto);
+                p.acrescentar(Coluna {
+                    niveis_doe: Some((baixo, alto)),
+                    ..Coluna::nova(
+                        n,
+                        Tipo::Numero,
+                        col(&|x| no_processo(f.natural(x.coded[i]))),
+                    )
+                });
+            }
+            None => {
+                p.acrescentar(Coluna::nova(
+                    n,
+                    Tipo::Numero,
+                    col(&|x| codificado(x.coded[i])),
+                ));
+            }
+        }
     }
     p.acrescentar(Coluna::nova(
         COL_RESPOSTA,
@@ -293,8 +480,10 @@ pub fn superficie(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     }
     let fi = indices(p, &nomes)?;
     let ri = indices(p, std::slice::from_ref(&resposta))?;
-    let (x, y) = linhas(p, &fi, &ri);
+    let (mut x, y) = linhas(p, &fi, &ri);
     sem_linhas(&x)?;
+    let fs = fatores_do_processo(p, &fi);
+    codificar(&mut x, &fs);
     let y = &y[0];
     let ts = termos(ped.opcao(2), nomes.len());
     let m = Model::fit(&ts, &x, y, NIVEL).map_err(|e| {
@@ -306,6 +495,7 @@ pub fn superficie(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     })?;
     let reg = &m.regression;
     let mut r = Resultado::default();
+    aviso_sem_niveis(&mut r, &x, &fs, &nomes);
     r.valores.push(("n".into(), reg.n as f64));
     r.valores.push((tx("doe-r2").into(), reg.r2));
     r.valores.push((tx("doe-r2_ajustado").into(), reg.r2_adj));
@@ -354,21 +544,27 @@ pub fn superficie(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         ],
     );
     if let Some(s) = m.stationary() {
-        let mut e = Tabela {
-            titulo: tx("doe-ponto_estacionario_codificado").into(),
-            cabecalho: vec![tx("doe-fator").into(), tx("doe-nivel_codificado").into()],
-            linhas: Vec::new(),
-        };
         for (n, v) in nomes.iter().zip(&s.coded) {
             r.valores
                 .push((fx("doe-ponto_estacionario", &[("n", vx(&n))]), *v));
-            e.linhas.push(vec![n.clone(), fmt(*v)]);
         }
+        let no_processo = ponto_no_processo(
+            &mut r,
+            "doe-ponto_estacionario_no_processo",
+            &nomes,
+            &s.coded,
+            &fs,
+        );
         r.valores.push((
             tx("doe-resposta_prevista_no_ponto_estacionario").into(),
             s.predicted,
         ));
-        r.tabelas.push(e);
+        r.tabelas.push(tabela_do_ponto(
+            tx("doe-ponto_estacionario_codificado").into(),
+            &nomes,
+            &s.coded,
+            &fs,
+        ));
         let natureza = match s.nature {
             Nature::Maximum => tx("doe-um_maximo"),
             Nature::Minimum => tx("doe-um_minimo"),
@@ -383,6 +579,10 @@ pub fn superficie(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
                 ("predicted", vx(&fmt(s.predicted))),
             ],
         ));
+        if let Some(t) = no_processo {
+            r.conclusao
+                .push_str(&fx("doe-no_processo", &[("ponto", vx(&t))]));
+        }
         let dist = s.coded.iter().map(|v| v * v).sum::<f64>().sqrt();
         if dist > raio * 1.05 {
             r.avisos.push(fx(
@@ -421,9 +621,12 @@ pub fn desejabilidade(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     }
     let fi = indices(p, &nomes)?;
     let ri = indices(p, &respostas)?;
-    let (x, ys) = linhas(p, &fi, &ri);
+    let (mut x, ys) = linhas(p, &fi, &ri);
     sem_linhas(&x)?;
+    let fs = fatores_do_processo(p, &fi);
+    codificar(&mut x, &fs);
     let mut r = Resultado::default();
+    aviso_sem_niveis(&mut r, &x, &fs, &nomes);
     let mut modelos = Vec::new();
     let mut ds = Vec::new();
     for (k, (nome, y)) in respostas.iter().zip(&ys).enumerate() {
@@ -469,17 +672,23 @@ pub fn desejabilidade(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     let o = utsim_doe::optimize(&modelos, &ds, regiao)?;
     r.valores
         .push((tx("doe-desejabilidade_geral").into(), o.overall));
-    let mut t = Tabela {
-        titulo: tx("doe-melhor_ponto_fatores_codificados").into(),
-        cabecalho: vec![tx("doe-fator").into(), tx("doe-nivel_codificado").into()],
-        linhas: Vec::new(),
-    };
     for (n, v) in nomes.iter().zip(&o.coded) {
         r.valores
             .push((fx("doe-melhor_ponto", &[("n", vx(&n))]), *v));
-        t.linhas.push(vec![n.clone(), fmt(*v)]);
     }
-    r.tabelas.push(t);
+    let no_processo = ponto_no_processo(
+        &mut r,
+        "doe-melhor_ponto_no_processo",
+        &nomes,
+        &o.coded,
+        &fs,
+    );
+    r.tabelas.push(tabela_do_ponto(
+        tx("doe-melhor_ponto_fatores_codificados").into(),
+        &nomes,
+        &o.coded,
+        &fs,
+    ));
     let mut tr = Tabela {
         titulo: tx("doe-respostas_previstas_no_melhor_ponto").into(),
         cabecalho: [
@@ -512,6 +721,10 @@ pub fn desejabilidade(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         "doe-desejabilidade_geral_no_melhor_ponto",
         &[("overall", vx(&fmt(o.overall)))],
     );
+    if let Some(t) = no_processo {
+        r.conclusao
+            .push_str(&fx("doe-no_processo", &[("ponto", vx(&t))]));
+    }
     if o.overall <= 0.0 {
         r.avisos
             .push(tx("doe-nenhum_ponto_da_regiao_atende").into());
@@ -602,6 +815,116 @@ mod tests {
         assert!(r.valor("R²").unwrap() > 0.99);
         assert_eq!(r.tabelas[0].linhas.len(), 6);
         assert_eq!(r.tabelas[0].linhas[5][0], "B²");
+    }
+
+    #[test]
+    fn fatores_em_unidades_do_processo() {
+        let c = Criar {
+            fatores: 2,
+            centros: 5,
+            nomes: "Temperatura, Pressão".into(),
+            baixos: "150; 1,5".into(),
+            altos: "200; 2,5".into(),
+            ..Criar::default()
+        };
+        assert_eq!(
+            c.niveis().unwrap(),
+            vec![Some((150.0, 200.0)), Some((1.5, 2.5))]
+        );
+        let p = com_resposta(&c, |x| {
+            let (t, q) = ((x[0] - 175.0) / 25.0, (x[1] - 2.0) / 0.5);
+            70.0 - 3.0 * (t - 0.4).powi(2) - 2.0 * (q + 0.3).powi(2)
+        });
+        assert_eq!(
+            p.colunas.iter().filter(|c| c.niveis_doe.is_some()).count(),
+            2
+        );
+        // Os fatoriais ficam nos níveis dados; os axiais em 175 ± 25·√2.
+        let t = p.valores(4);
+        assert!(t.contains(&150.0) && t.contains(&200.0), "{t:?}");
+        assert!(
+            t.iter()
+                .any(|v| (v - (175.0 + 25.0 * 2f64.sqrt())).abs() < 1e-6)
+        );
+        let mut ped = Pedido::novo(TipoAnalise::Superficie, &p);
+        ped.valores = vec![
+            Valor::Coluna(Some("Resposta".into())),
+            Valor::Colunas(vec!["Temperatura".into(), "Pressão".into()]),
+            Valor::Opcao(0),
+        ];
+        let r = crate::analise::executar(&ped, &p).unwrap();
+        assert!(r.avisos.is_empty(), "{:?}", r.avisos);
+        assert!((r.valor("ponto estacionário: Temperatura").unwrap() - 0.4).abs() < 0.02);
+        let tp = r
+            .valor("ponto estacionário no processo: Temperatura")
+            .unwrap();
+        assert!((tp - 185.0).abs() < 0.5, "{tp}");
+        let pp = r.valor("ponto estacionário no processo: Pressão").unwrap();
+        assert!((pp - 1.85).abs() < 0.01, "{pp}");
+        assert_eq!(r.tabelas[1].cabecalho.len(), 3);
+        assert!(r.conclusao.contains("Temperatura = "), "{}", r.conclusao);
+        // Os níveis ficam na coluna (renomear os leva junto) e entram no hash.
+        let mut q = p.clone();
+        q.renomear(4, "Temp").unwrap();
+        assert_eq!(q.colunas[4].niveis_doe, Some((150.0, 200.0)));
+        let mut sem = q.clone();
+        sem.colunas[4].niveis_doe = None;
+        assert_ne!(q.hash(), sem.hash());
+        // Sem os níveis, a coluna em unidades do processo é lida como codificada, com aviso.
+        let mut ped2 = ped.clone();
+        ped2.valores[1] = Valor::Colunas(vec!["Temp".into(), "Pressão".into()]);
+        let r2 = crate::analise::executar(&ped2, &sem).unwrap();
+        assert!(!r2.avisos.is_empty());
+        // Nomes repetidos: cada coluna guarda os próprios níveis.
+        let rep = Criar {
+            nomes: "A, A".into(),
+            ..c.clone()
+        };
+        let pr = planilha(&rep, &rep.gerar().unwrap());
+        assert_eq!(pr.colunas[5].niveis_doe, Some((1.5, 2.5)));
+        assert_ne!(pr.colunas[4].nome, pr.colunas[5].nome);
+        // Nível faltando ou invertido não gera o plano.
+        let falta = Criar {
+            altos: "200".into(),
+            ..c.clone()
+        };
+        assert!(falta.gerar().is_err());
+        let invertido = Criar {
+            baixos: "200; 1,5".into(),
+            altos: "150; 2,5".into(),
+            ..c.clone()
+        };
+        assert!(invertido.gerar().is_err());
+        let virgula = Criar {
+            baixos: "150, 1".into(),
+            altos: "200, 3".into(),
+            ..c.clone()
+        };
+        assert!(
+            virgula.gerar().is_err(),
+            "vírgula no lugar do ponto e vírgula"
+        );
+        let espaco = Criar {
+            baixos: "150 1; 1".into(),
+            altos: "200; 3".into(),
+            ..c.clone()
+        };
+        assert!(espaco.gerar().is_err());
+        // Um fator codificado e outro no processo.
+        let misto = Criar {
+            baixos: "; 1,5".into(),
+            altos: "; 2,5".into(),
+            ..c.clone()
+        };
+        assert_eq!(misto.niveis().unwrap(), vec![None, Some((1.5, 2.5))]);
+        assert!(
+            Criar {
+                baixos: "x".into(),
+                ..c
+            }
+            .gerar()
+            .is_err()
+        );
     }
 
     #[test]

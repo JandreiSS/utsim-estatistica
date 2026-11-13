@@ -427,6 +427,16 @@ doe-respostas_previstas_no_melhor_ponto = Respostas previstas no melhor ponto
 doe-prevista = { $n } prevista
 doe-desejabilidade_de = desejabilidade de { $n }
 doe-desejabilidade_geral_no_melhor_ponto = desejabilidade geral { $overall } no melhor ponto
+doe-nivel_invalido = nível inválido: '{ $t }' (separe os níveis com ponto e vírgula)
+doe-baixo_menor_que_alto = { $n }: o nível baixo tem de ser menor que o alto
+doe-falta_um_nivel = { $n }: preencha os dois níveis (baixo e alto) ou nenhum
+doe-nivel_no_processo = nível no processo
+doe-um_nivel_por_fator = dê um nível por fator ({ $k }), separados por ponto e vírgula; vieram { $n }
+doe-fator_igual = { $n } = { $v }
+doe-fator_sem_niveis_fora_do_centro = A coluna { $n } não tem os níveis do plano e não está em torno de zero: a análise a lê como codificada (−1 e +1). Se ela está nas unidades do processo, crie o plano com os níveis no processo ou codifique a coluna.
+doe-ponto_estacionario_no_processo = ponto estacionário no processo: { $n }
+doe-melhor_ponto_no_processo = melhor ponto no processo: { $n }
+doe-no_processo = ; no processo: { $ponto }
 doe-nenhum_ponto_da_regiao_atende = Nenhum ponto da região atende aos limites de todas as respostas: o ponto mostrado é o que fica menos longe deles. Revise os limites ou amplie a região.
 
 ## exportar.rs
@@ -639,6 +649,10 @@ ui-dialogos-aplicar_desfaz_na_tela_modelo = Aplicar (desfaz na tela Modelo)
 ui-dialogos-plano = Plano
 ui-dialogos-fatores = Fatores
 ui-dialogos-nomes_dos_fatores = Nomes dos fatores
+ui-dialogos-nivel_baixo_no_processo = Nível baixo (−1) no processo
+ui-dialogos-nivel_alto_no_processo = Nível alto (+1) no processo
+ui-dialogos-niveis_separados_por_ponto_e_virgula = separados por ponto e vírgula (vazio: codificado)
+ui-dialogos-com_os_niveis_no_processo = Com os níveis no processo preenchidos, os fatores vêm nas unidades do processo; as análises do DOE os codificam sozinhas e mostram o ponto achado nas duas escalas.
 ui-dialogos-separados_por_virgula_vazio_a = separados por vírgula (vazio: A, B, C...)
 ui-dialogos-corridas = Corridas
 ui-dialogos-o_menor_que_cabe = o menor que cabe
