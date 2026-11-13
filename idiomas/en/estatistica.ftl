@@ -427,6 +427,16 @@ doe-respostas_previstas_no_melhor_ponto = Predicted responses at the best point
 doe-prevista = { $n } predicted
 doe-desejabilidade_de = desirability of { $n }
 doe-desejabilidade_geral_no_melhor_ponto = overall desirability { $overall } at the best point
+doe-nivel_invalido = invalid level: '{ $t }' (separate the levels with semicolons)
+doe-baixo_menor_que_alto = { $n }: the low level must be smaller than the high one
+doe-falta_um_nivel = { $n }: fill in both levels (low and high) or neither
+doe-nivel_no_processo = level in the process
+doe-um_nivel_por_fator = give one level per factor ({ $k }), separated by semicolons; got { $n }
+doe-fator_igual = { $n } = { $v }
+doe-fator_sem_niveis_fora_do_centro = Column { $n } does not have the levels of the design and is not centred on zero: the analysis reads it as coded (−1 and +1). If it is in process units, create the design with the process levels or code the column.
+doe-ponto_estacionario_no_processo = stationary point in the process: { $n }
+doe-melhor_ponto_no_processo = best point in the process: { $n }
+doe-no_processo = ; in the process: { $ponto }
 doe-nenhum_ponto_da_regiao_atende = No point in the region meets the limits of all responses: the point shown is the one that falls least far from them. Review the limits or enlarge the region.
 
 ## exportar.rs
@@ -639,6 +649,10 @@ ui-dialogos-aplicar_desfaz_na_tela_modelo = Apply (undo on the Model screen)
 ui-dialogos-plano = Plan
 ui-dialogos-fatores = Factors
 ui-dialogos-nomes_dos_fatores = Factor names
+ui-dialogos-nivel_baixo_no_processo = Low level (−1) in the process
+ui-dialogos-nivel_alto_no_processo = High level (+1) in the process
+ui-dialogos-niveis_separados_por_ponto_e_virgula = separated by semicolons (empty: coded)
+ui-dialogos-com_os_niveis_no_processo = With the process levels filled in, the factors come in process units; the DOE analyses code them on their own and show the point found on both scales.
 ui-dialogos-separados_por_virgula_vazio_a = separated by commas (empty: A, B, C...)
 ui-dialogos-corridas = Runs
 ui-dialogos-o_menor_que_cabe = the smallest that fits

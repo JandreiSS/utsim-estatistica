@@ -429,6 +429,16 @@ doe-respostas_previstas_no_melhor_ponto = Risposte previste nel punto migliore
 doe-prevista = { $n } prevista
 doe-desejabilidade_de = desiderabilità di { $n }
 doe-desejabilidade_geral_no_melhor_ponto = desiderabilità complessiva { $overall } nel punto migliore
+doe-nivel_invalido = livello non valido: '{ $t }' (separa i livelli con il punto e virgola)
+doe-baixo_menor_que_alto = { $n }: il livello basso deve essere minore di quello alto
+doe-falta_um_nivel = { $n }: compila entrambi i livelli (basso e alto) o nessuno
+doe-nivel_no_processo = livello nel processo
+doe-um_nivel_por_fator = indica un livello per fattore ({ $k }), separati da punto e virgola; ne sono arrivati { $n }
+doe-fator_igual = { $n } = { $v }
+doe-fator_sem_niveis_fora_do_centro = La colonna { $n } non ha i livelli del piano e non è centrata sullo zero: l'analisi la legge come codificata (−1 e +1). Se è in unità del processo, crea il piano con i livelli del processo o codifica la colonna.
+doe-ponto_estacionario_no_processo = punto stazionario nel processo: { $n }
+doe-melhor_ponto_no_processo = punto migliore nel processo: { $n }
+doe-no_processo = ; nel processo: { $ponto }
 doe-nenhum_ponto_da_regiao_atende = Nessun punto della regione soddisfa i limiti di tutte le risposte: il punto mostrato è quello che ne è meno lontano. Rivedi i limiti o amplia la regione.
 
 ## exportar.rs
@@ -641,6 +651,10 @@ ui-dialogos-aplicar_desfaz_na_tela_modelo = Applica (annullabile nella schermata
 ui-dialogos-plano = Piano
 ui-dialogos-fatores = Fattori
 ui-dialogos-nomes_dos_fatores = Nomi dei fattori
+ui-dialogos-nivel_baixo_no_processo = Livello basso (−1) nel processo
+ui-dialogos-nivel_alto_no_processo = Livello alto (+1) nel processo
+ui-dialogos-niveis_separados_por_ponto_e_virgula = separati da punto e virgola (vuoto: codificato)
+ui-dialogos-com_os_niveis_no_processo = Con i livelli del processo compilati, i fattori sono in unità del processo; le analisi del DOE li codificano da sole e mostrano il punto trovato su entrambe le scale.
 ui-dialogos-separados_por_virgula_vazio_a = separati da virgola (vuoto: A, B, C...)
 ui-dialogos-corridas = Prove
 ui-dialogos-o_menor_que_cabe = il minimo possibile
