@@ -108,6 +108,21 @@ pub struct Coluna {
     /// coluna para acompanhá-la ao renomear, remover, desfazer e copiar.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub niveis_doe: Option<(f64, f64)>,
+    /// O campo do modelo do UTSim que este fator muda, depois de "DOE > Rodar o plano no
+    /// modelo": o melhor ponto volta ao modelo por ele.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub campo_modelo: Option<CampoModelo>,
+}
+
+/// O campo do modelo que um fator do DOE muda: a chave (`objeto.campo` ou `run.campo`, as
+/// mesmas dos cenários do UTSim) e o valor em RON com `{x}` no lugar do nível; `inteiro`
+/// arredonda o nível (campos como `capacity`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CampoModelo {
+    pub chave: String,
+    pub valor: String,
+    #[serde(default)]
+    pub inteiro: bool,
 }
 
 impl Coluna {
@@ -118,6 +133,7 @@ impl Coluna {
             celulas,
             tipo_fixo: false,
             niveis_doe: None,
+            campo_modelo: None,
         }
     }
 }

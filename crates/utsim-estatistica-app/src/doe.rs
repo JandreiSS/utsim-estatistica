@@ -7,6 +7,11 @@
 //! recebe os níveis baixo e alto de cada fator, nas unidades do processo: cada coluna guarda
 //! os seus níveis (`Coluna::niveis_doe`) e as análises a codificam antes de ajustar o modelo,
 //! mostrando o ponto achado nas duas escalas.
+//!
+//! "Rodar o plano no modelo" (decisão D6) liga cada fator a um campo do modelo do UTSim,
+//! roda as corridas pela biblioteca, com as mesmas sementes, e abre o resultado como
+//! planilha. Depois, o melhor ponto da desejabilidade vira uma proposta para o modelo,
+//! gravada sob a trava num passo de desfazer.
 
 use crate::texto::{fx, tx, vx};
 use utsim_doe::{
@@ -717,6 +722,7 @@ pub fn desejabilidade(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         ]);
     }
     r.tabelas.push(tr);
+    r.proposta = proposta_do_ponto(p, &fi, &o.coded, &fs);
     r.conclusao = fx(
         "doe-desejabilidade_geral_no_melhor_ponto",
         &[("overall", vx(&fmt(o.overall)))],
@@ -730,6 +736,274 @@ pub fn desejabilidade(ped: &Pedido, p: &Planilha) -> Result<Resultado, String> {
             .push(tx("doe-nenhum_ponto_da_regiao_atende").into());
     }
     Ok(r)
+}
+
+// --- rodar o plano no simulador (decisão D6) --------------------------------------------
+
+pub use crate::planilha::CampoModelo;
+
+/// O marcador do nível no valor em RON de [`CampoModelo::valor`].
+pub const MARCA_NIVEL: &str = "{x}";
+
+/// O pedido "DOE > Rodar o plano no modelo": o modelo, as replicações de cada corrida e o
+/// campo de cada fator (na ordem das colunas de fator do plano).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rodar {
+    pub modelo: String,
+    pub replicacoes: u32,
+    pub campos: Vec<CampoModelo>,
+}
+
+impl Rodar {
+    /// O pedido para a planilha aberta: os campos que as colunas de fator já guardam (de
+    /// uma rodada anterior) ou em branco.
+    pub fn para(p: &Planilha, modelo: Option<&std::path::Path>) -> Rodar {
+        let campos = colunas_de_fator(p)
+            .unwrap_or_default()
+            .iter()
+            .map(|&i| p.colunas[i].campo_modelo.clone().unwrap_or_default())
+            .collect();
+        Rodar {
+            modelo: modelo.map(|m| m.display().to_string()).unwrap_or_default(),
+            replicacoes: 5,
+            campos,
+        }
+    }
+}
+
+impl Default for CampoModelo {
+    fn default() -> Self {
+        CampoModelo {
+            chave: String::new(),
+            valor: MARCA_NIVEL.into(),
+            inteiro: false,
+        }
+    }
+}
+
+impl CampoModelo {
+    /// O valor em RON para um nível: `{x}` trocado pelo número (com ponto; inteiro se
+    /// pedido, para campos como `capacity`).
+    pub fn ron(&self, nivel: f64) -> String {
+        let x = if self.inteiro {
+            format!("{}", nivel.round() as i64)
+        } else {
+            let r = (nivel * 1e9).round() / 1e9;
+            let t = format!("{r}");
+            // `150` vira `150.0`: um campo decimal em RON aceita os dois, mas fica claro.
+            if t.contains(['.', 'e', 'E']) || t.contains("inf") || t.contains("NaN") {
+                t
+            } else {
+                format!("{t}.0")
+            }
+        };
+        self.valor.replace(MARCA_NIVEL, &x)
+    }
+
+    fn conferir(&self, fator: &str) -> Result<(), String> {
+        let chave = self.chave.trim();
+        if chave.is_empty() || !chave.contains('.') {
+            return Err(fx("doe-escolha_o_campo_do_fator", &[("n", vx(&fator))]));
+        }
+        // As replicações e a semente são da rodada inteira: como fator, desalinhariam a
+        // planilha e quebrariam as sementes comuns entre as corridas.
+        if matches!(chave, "run.replications" | "run.seed") {
+            return Err(fx(
+                "doe-campo_nao_pode_ser_fator",
+                &[("n", vx(&fator)), ("k", vx(&chave))],
+            ));
+        }
+        if !self.valor.contains(MARCA_NIVEL) {
+            return Err(fx(
+                "doe-o_valor_precisa_do_nivel",
+                &[("n", vx(&fator)), ("marca", vx(&MARCA_NIVEL))],
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// As colunas de fator de uma planilha do plano: entre "Ponto" e a primeira coluna de
+/// resposta (`Resposta` ou, depois de rodar no modelo, `replicacao`).
+pub fn colunas_de_fator(p: &Planilha) -> Option<Vec<usize>> {
+    let ponto = p.indice("Ponto")?;
+    let fim = p
+        .colunas
+        .iter()
+        .enumerate()
+        .skip(ponto + 1)
+        .find(|(_, c)| c.nome == COL_RESPOSTA || c.nome == crate::simulacao::COL_REPLICACAO)
+        .map(|(i, _)| i)?;
+    let v: Vec<usize> = (ponto + 1..fim).collect();
+    (!v.is_empty()).then_some(v)
+}
+
+/// Roda cada corrida do plano no modelo (as mesmas sementes em todas, como nos cenários
+/// do UTSim) e devolve a planilha longa: as colunas do plano repetidas a cada replicação,
+/// a coluna `replicacao` e uma coluna por indicador do relatório. As colunas de fator
+/// guardam o campo do modelo, para o melhor ponto voltar ao modelo depois.
+pub fn rodar_no_modelo(p: &Planilha, r: &Rodar) -> Result<Planilha, String> {
+    let fatores = colunas_de_fator(p).ok_or(tx("doe-a_planilha_nao_e_um_plano"))?;
+    if r.campos.len() != fatores.len() {
+        return Err(tx("doe-a_planilha_nao_e_um_plano").into());
+    }
+    let mut chaves = Vec::new();
+    for (&i, c) in fatores.iter().zip(&r.campos) {
+        c.conferir(&p.colunas[i].nome)?;
+        // Sem os níveis no processo, o modelo receberia −1 e +1.
+        if p.colunas[i].niveis_doe.is_none() {
+            return Err(fx(
+                "doe-fator_sem_niveis_para_o_modelo",
+                &[("n", vx(&p.colunas[i].nome))],
+            ));
+        }
+        let k = c.chave.trim().to_string();
+        if chaves.contains(&k) {
+            return Err(fx("doe-dois_fatores_no_mesmo_campo", &[("k", vx(&k))]));
+        }
+        chaves.push(k);
+    }
+    let caminho = std::path::PathBuf::from(r.modelo.trim().trim_matches('"'));
+    let (texto, hash) = crate::simulacao::ler(&caminho)?;
+    let mut base = utsim_model::Model::parse_in(&texto, caminho.parent())
+        .map_err(|e| format!("{}: {e}", caminho.display()))?;
+    base.run.replications = r.replicacoes.max(1);
+    // Uma corrida por linha do plano com todos os fatores preenchidos.
+    let colunas_fator: Vec<Vec<Option<f64>>> = fatores.iter().map(|&i| p.numeros(i)).collect();
+    // Numa planilha já rodada (uma linha por replicação), cada corrida vale uma vez.
+    let replicacao = p
+        .indice(crate::simulacao::COL_REPLICACAO)
+        .map(|i| p.numeros(i));
+    let mut linhas_plano = Vec::new();
+    let mut niveis_por_corrida = Vec::new();
+    let mut cenarios = Vec::new();
+    for l in 0..p.linhas() {
+        if replicacao
+            .as_ref()
+            .is_some_and(|r| r[l].is_some_and(|v| v != 1.0))
+        {
+            continue;
+        }
+        let niveis: Vec<Option<f64>> = colunas_fator.iter().map(|c| c[l]).collect();
+        if niveis.iter().all(Option::is_none) {
+            continue; // linha vazia no fim da planilha
+        }
+        let Some(niveis) = niveis.into_iter().collect::<Option<Vec<f64>>>() else {
+            return Err(fx("doe-falta_o_nivel_na_linha", &[("l", vx(&(l + 1)))]));
+        };
+        let set = chaves
+            .iter()
+            .zip(&r.campos)
+            .zip(&niveis)
+            .map(|((k, c), &x)| (k.clone(), c.ron(x)))
+            .collect();
+        cenarios.push(utsim_model::experiment::Scenario {
+            name: fx("doe-corrida", &[("l", vx(&(l + 1)))]),
+            set,
+        });
+        linhas_plano.push(l);
+        niveis_por_corrida.push(niveis);
+    }
+    if cenarios.is_empty() {
+        return Err(tx("doe-o_plano_nao_tem_corridas").into());
+    }
+    let res = utsim_model::experiment::run_scenarios(&base, &cenarios, &[], &|_, _| true)
+        .map_err(|e| e.to_string())?;
+    let mut metricas: Vec<String> = Vec::new();
+    for s in &res {
+        for k in s.per_replication.keys() {
+            if !metricas.contains(k) {
+                metricas.push(k.clone());
+            }
+        }
+    }
+    metricas.sort();
+    // As colunas do plano (até os fatores), repetidas a cada replicação.
+    let ultima = *fatores.last().unwrap_or(&0);
+    let mut q = Planilha {
+        nome: fx("doe-plano_no_modelo", &[("nome", vx(&base.name))]),
+        ..Planilha::default()
+    };
+    let reps = base.run.replications as usize;
+    for (j, c) in p.colunas.iter().enumerate().take(ultima + 1) {
+        let fator = fatores.iter().position(|&f| f == j);
+        let mut celulas = Vec::with_capacity(linhas_plano.len() * reps);
+        for (&l, niveis) in linhas_plano.iter().zip(&niveis_por_corrida) {
+            // Um fator inteiro guarda o nível que o modelo de fato recebeu (arredondado).
+            let celula = match fator {
+                Some(k) if r.campos[k].inteiro => format!("{}", niveis[k].round() as i64),
+                _ => c.celulas.get(l).cloned().unwrap_or_default(),
+            };
+            for _ in 0..reps {
+                celulas.push(celula.clone());
+            }
+        }
+        let mut nova = Coluna {
+            celulas,
+            ..c.clone()
+        };
+        if let Some(k) = fator {
+            let mut campo = r.campos[k].clone();
+            campo.chave = campo.chave.trim().to_string();
+            nova.campo_modelo = Some(campo);
+        }
+        q.acrescentar(nova);
+    }
+    let mut rep = Vec::new();
+    for _ in &linhas_plano {
+        rep.extend((1..=reps).map(|i| i.to_string()));
+    }
+    q.acrescentar(Coluna::nova(
+        crate::simulacao::COL_REPLICACAO,
+        Tipo::Numero,
+        rep,
+    ));
+    for m in &metricas {
+        let mut celulas = Vec::new();
+        for s in &res {
+            let xs = s.per_replication.get(m);
+            for i in 0..reps {
+                celulas.push(
+                    xs.and_then(|v| v.get(i))
+                        .filter(|v| v.is_finite())
+                        .map_or(String::new(), |v| format!("{v}")),
+                );
+            }
+        }
+        q.acrescentar(Coluna::nova(m, Tipo::Numero, celulas));
+    }
+    q.origem = crate::planilha::Origem::Simulado {
+        modelo: caminho.display().to_string(),
+        detalhe: fx(
+            "doe-plano_corridas_replicacoes_semente",
+            &[
+                ("plano", vx(&p.nome)),
+                ("corridas", vx(&cenarios.len())),
+                ("reps", vx(&reps)),
+                ("semente", vx(&base.run.seed)),
+            ],
+        ),
+        hash,
+    };
+    Ok(q)
+}
+
+/// A proposta de gravar um ponto no modelo, quando todas as colunas de fator sabem o seu
+/// campo: o nível no processo (ou o valor da coluna, sem níveis) em RON.
+fn proposta_do_ponto(
+    p: &Planilha,
+    fi: &[usize],
+    coded: &[f64],
+    fs: &[Option<utsim_doe::Factor>],
+) -> Option<crate::analise::Proposta> {
+    let mut valores = Vec::new();
+    for ((&i, v), f) in fi.iter().zip(coded).zip(fs) {
+        let campo = p.colunas[i].campo_modelo.as_ref()?;
+        // Sem níveis no processo não há como voltar ao valor do modelo.
+        let nivel = f.as_ref()?.natural(*v);
+        valores.push((campo.chave.clone(), campo.ron(nivel)));
+    }
+    (!valores.is_empty()).then_some(crate::analise::Proposta::Valores(valores))
 }
 
 #[cfg(test)]

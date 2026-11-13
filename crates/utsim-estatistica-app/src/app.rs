@@ -97,6 +97,8 @@ pub enum Dialogo {
     },
     /// DOE > Criar plano.
     DoeCriar(crate::doe::Criar),
+    /// DOE > Rodar o plano no modelo.
+    DoeRodar(crate::doe::Rodar),
     /// Os indicadores que o UTSim Qualidade devolveu.
     RespostaQualidade {
         titulo: String,
@@ -447,6 +449,42 @@ impl App {
         self.receber_planilha(caminho, r)
     }
 
+    /// Roda o plano do DOE aberto no modelo e abre a planilha do resultado (espera terminar).
+    pub fn rodar_doe(&mut self, r: &crate::doe::Rodar) -> bool {
+        if self.sessao.unidade.is_none() {
+            self.sessao.falhar(tx("app-abra_uma_unidade_antes_de"));
+            return false;
+        }
+        let caminho = PathBuf::from(r.modelo.trim().trim_matches('"'));
+        let res = crate::doe::rodar_no_modelo(&self.planilha, r);
+        self.receber_planilha(&caminho, res)
+    }
+
+    /// Como [`App::rodar_doe`], num fio à parte (a janela segue respondendo).
+    pub fn rodar_doe_em_fundo(&mut self, r: crate::doe::Rodar) {
+        if self.sessao.unidade.is_none() {
+            self.sessao.falhar(tx("app-abra_uma_unidade_antes_de"));
+            return;
+        }
+        if self.simulando.is_some() {
+            self.sessao.falhar(tx("app-ja_ha_uma_simulacao_rodando"));
+            return;
+        }
+        // O resultado abre como planilha nova: o plano com mudanças fica gravado antes.
+        if self.alterada && !self.gravar_planilha() {
+            return;
+        }
+        let caminho = PathBuf::from(r.modelo.trim().trim_matches('"'));
+        let p = self.planilha.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::doe::rodar_no_modelo(&p, &r));
+        });
+        self.sessao
+            .avisar(fx("app-simulando", &[("caminho", vx(&caminho.display()))]));
+        self.simulando = Some((caminho, rx));
+    }
+
     /// Como [`App::abrir_simulacao`], num fio à parte (a janela segue respondendo).
     pub fn simular_em_fundo(
         &mut self,
@@ -642,8 +680,20 @@ impl App {
             (Proposta::Dist { ron, .. }, Some(c)) => m.aplicar_dist(c, ron),
             (Proposta::Dist { .. }, None) => Err(tx("app-escolha_o_campo_que_recebe").to_string()),
             (Proposta::Replicacoes(n), _) => m.aplicar_replicacoes(*n),
+            (Proposta::Valores(v), _) => m.aplicar_valores(v),
         };
+        // Os dados vieram de outro modelo (uma cópia, por exemplo): aplica, mas avisa.
+        let outro = matches!(prop, Proposta::Valores(_))
+            && match (self.modelo_sugerido(), self.modelo.as_ref()) {
+                (Some(o), Some(m)) => !mesmo_arquivo(&o, m.arquivo()),
+                _ => false,
+            };
         match r {
+            Ok(()) if outro => {
+                self.sessao.falhar(tx("app-aplicado_mas_os_dados_vieram"));
+                self.tela = Tela::Modelo;
+                true
+            }
             Ok(()) => {
                 self.sessao.avisar(tx("app-aplicado_ao_modelo_ainda_nao"));
                 self.tela = Tela::Modelo;
@@ -1082,6 +1132,22 @@ impl App {
                     if ui.button(tx("app-criar_plano")).clicked() {
                         self.dialogo = Some(Dialogo::DoeCriar(crate::doe::Criar::default()));
                     }
+                    let plano = crate::doe::colunas_de_fator(&self.planilha).is_some();
+                    if ui
+                        .add_enabled(
+                            plano && self.simulando.is_none(),
+                            egui::Button::new(tx("app-rodar_o_plano_no_modelo")),
+                        )
+                        .clicked()
+                    {
+                        let modelo = self
+                            .modelo_sugerido()
+                            .or_else(|| self.modelo.as_ref().map(|m| m.arquivo().to_path_buf()));
+                        self.dialogo = Some(Dialogo::DoeRodar(crate::doe::Rodar::para(
+                            &self.planilha,
+                            modelo.as_deref(),
+                        )));
+                    }
                     ui.separator();
                     for t in itens_do_menu(Grupo::Doe) {
                         if ui.button(t.titulo()).clicked() {
@@ -1374,4 +1440,12 @@ impl eframe::App for App {
 /// Os tipos de análise de um grupo do menu (para os testes e o manual).
 pub fn itens_do_menu(g: Grupo) -> Vec<Tipo> {
     Tipo::TODOS.into_iter().filter(|t| t.grupo() == g).collect()
+}
+
+/// Os dois caminhos apontam para o mesmo arquivo (comparados já resolvidos, quando dá).
+fn mesmo_arquivo(a: &Path, b: &Path) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => a == b,
+    }
 }

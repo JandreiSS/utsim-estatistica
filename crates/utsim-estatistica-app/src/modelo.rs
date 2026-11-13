@@ -170,6 +170,25 @@ impl ModeloAberto {
         Ok(())
     }
 
+    /// Muda vários campos de uma vez (o melhor ponto do DOE), como um só passo de desfazer.
+    pub fn aplicar_valores(&mut self, valores: &[(String, String)]) -> Result<(), String> {
+        self.exigir_edicao()?;
+        if valores.is_empty() {
+            return Err(tx("modelo-nada_para_aplicar").into());
+        }
+        self.doc.apply(Command::Batch(
+            valores
+                .iter()
+                .map(|(k, v)| Command::Set {
+                    key: k.clone(),
+                    value: v.clone(),
+                })
+                .collect(),
+        ))?;
+        self.passos.push(lista_de_valores(valores));
+        Ok(())
+    }
+
     /// Desfaz o último passo.
     pub fn desfazer(&mut self) -> bool {
         if !self.pode_editar() || !self.doc.undo() {
@@ -231,6 +250,15 @@ impl ModeloAberto {
             self.estado = e;
         }
     }
+}
+
+/// `chave = valor; ...`, para a tela e o relatório.
+pub fn lista_de_valores(valores: &[(String, String)]) -> String {
+    valores
+        .iter()
+        .map(|(k, v)| fx("doe-fator_igual", &[("n", vx(&k)), ("v", vx(&v))]))
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 impl Drop for ModeloAberto {

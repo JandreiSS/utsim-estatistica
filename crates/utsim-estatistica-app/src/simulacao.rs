@@ -39,7 +39,7 @@ fn num(v: f64) -> String {
     }
 }
 
-fn ler(caminho: &Path) -> Result<(String, String), String> {
+pub(crate) fn ler(caminho: &Path) -> Result<(String, String), String> {
     let bytes = std::fs::read(caminho).map_err(|e| format!("{}: {e}", caminho.display()))?;
     let hash = sha256(&bytes);
     let texto = String::from_utf8(bytes).map_err(|_| {

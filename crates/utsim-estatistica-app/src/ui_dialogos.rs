@@ -132,6 +132,7 @@ pub fn dialogos(app: &mut App, ctx: &egui::Context) {
         Dialogo::AbrirModelo { .. } => tx("ui-dialogos-abrir_modelo_para_gravar").into(),
         Dialogo::AplicarDist { .. } => tx("ui-dialogos-gravar_a_distribuicao_no_modelo").into(),
         Dialogo::DoeCriar(_) => tx("ui-dialogos-criar_plano_de_experimento").into(),
+        Dialogo::DoeRodar(_) => tx("ui-dialogos-rodar_o_plano_no_modelo").into(),
         Dialogo::RespostaQualidade { titulo, .. } => titulo.clone(),
     };
     egui::Window::new(titulo)
@@ -419,6 +420,7 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             false
         }
         Dialogo::DoeCriar(c) => doe_criar(app, ui, c),
+        Dialogo::DoeRodar(r) => doe_rodar(app, ui, r),
         Dialogo::RespostaQualidade { resultado, .. } => {
             ui.label(&resultado.conclusao);
             egui::ScrollArea::vertical()
@@ -634,6 +636,68 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             false
         }
     }
+}
+
+/// DOE > Rodar o plano no modelo: o modelo, as replicações e o campo de cada fator.
+fn doe_rodar(app: &mut App, ui: &mut egui::Ui, r: &mut crate::doe::Rodar) -> bool {
+    let Some(fatores) = crate::doe::colunas_de_fator(&app.planilha) else {
+        ui.label(tx("doe-a_planilha_nao_e_um_plano"));
+        return false;
+    };
+    let nomes: Vec<String> = fatores
+        .iter()
+        .map(|&i| app.planilha.colunas[i].nome.clone())
+        .collect();
+    r.campos
+        .resize(nomes.len(), crate::doe::CampoModelo::default());
+    ui.label(tx("ui-dialogos-modelo_do_utsim"));
+    utsim_ui_tema::arquivos::campo(
+        ui,
+        &mut r.modelo,
+        utsim_ui_tema::arquivos::Tipo::Abrir,
+        tx("ui-dialogos-escolha_o_modelo_do_utsim"),
+        &[utsim_ui_tema::arquivos::RON],
+        400.0,
+    );
+    ui.horizontal(|ui| {
+        ui.label(tx("ui-dialogos-replicacoes_por_corrida"));
+        ui.add(egui::DragValue::new(&mut r.replicacoes).range(1..=1000));
+    });
+    egui::Grid::new("doe_rodar")
+        .num_columns(4)
+        .striped(true)
+        .show(ui, |ui| {
+            ui.strong(tx("doe-fator"));
+            ui.strong(tx("ui-dialogos-campo_do_modelo"));
+            ui.strong(tx("ui-dialogos-valor_em_ron"));
+            ui.strong(tx("ui-dialogos-inteiro"));
+            ui.end_row();
+            for (n, c) in nomes.iter().zip(r.campos.iter_mut()) {
+                ui.label(n);
+                ui.add(
+                    egui::TextEdit::singleline(&mut c.chave)
+                        .hint_text(tx("ui-dialogos-objeto_campo"))
+                        .desired_width(160.0),
+                );
+                ui.add(egui::TextEdit::singleline(&mut c.valor).desired_width(160.0));
+                ui.checkbox(&mut c.inteiro, "");
+                ui.end_row();
+            }
+        });
+    ui.weak(fx(
+        "ui-dialogos-cada_linha_do_plano_vira_uma_corrida",
+        &[("marca", vx(&crate::doe::MARCA_NIVEL))],
+    ));
+    let caminho = PathBuf::from(r.modelo.trim().trim_matches('"'));
+    let pronto = caminho.is_file() && app.simulando.is_none();
+    if ui
+        .add_enabled(pronto, egui::Button::new(tx("ui-dialogos-rodar_no_modelo")))
+        .clicked()
+    {
+        app.rodar_doe_em_fundo(r.clone());
+        return true;
+    }
+    false
 }
 
 /// DOE > Criar plano: o tipo, os fatores, os centros e a semente; mostra o tamanho antes.

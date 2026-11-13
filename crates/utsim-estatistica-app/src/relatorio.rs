@@ -253,6 +253,14 @@ fn secao(doc: &mut Document, it: &Item) {
                 &[("n", vx(&n))],
             ),
         ),
+        Some(Proposta::Valores(v)) => doc.callout(
+            Tone::Info,
+            tx("relatorio-proposta_para_o_modelo"),
+            &fx(
+                "relatorio-melhor_ponto_aplicado_so_quando",
+                &[("lista", vx(&crate::modelo::lista_de_valores(v)))],
+            ),
+        ),
         None => doc,
     };
     let destaque: Vec<Kpi> = r

@@ -76,7 +76,7 @@ Situação: **sim** (pronto numa crate), **parcial**, **não**. Prioridade: P1 e
 | Gráficos | Matriz de dispersão, intervalo, sequência, efeitos principais e interação | parcial | `utsim-stats` | P2 | E2 a E3 |
 | DOE | 2^k completo e fracionado, Lenth | sim | `utsim-stats::doe` | P2 | E3 |
 | DOE | Plackett-Burman, composto central, Box-Behnken, desejabilidade | sim (menu DOE, es-0.3.0) | `utsim-doe` | P2 | E3 |
-| DOE | Rodar o plano no simulador | parcial | `utsim-model::experiment` | P2 | E3 |
+| DOE | Rodar o plano no simulador | sim (DOE > Rodar o plano no modelo, es-0.4.2) | `utsim-model::experiment` | P2 | E3 |
 | Qualidade | Cartas, capacidade, MSA | sim | `utsim-quality` | P1 (atalho) | E1 abre no Qualidade |
 | Qualidade | Amostragem de aceitação, DPMO | sim | `utsim-qualidade-core` | P2 (atalho) | E2 abre no Qualidade |
 | Qualidade | Transformação de Johnson | não | `utsim-quality` | P2 | E4 |

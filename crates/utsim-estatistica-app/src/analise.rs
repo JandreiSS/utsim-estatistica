@@ -688,6 +688,8 @@ pub enum Proposta {
     Dist { familia: String, ron: String },
     /// O total de replicações que atinge a precisão pedida (`run.replications`).
     Replicacoes(u32),
+    /// O melhor ponto do DOE: (chave do campo, valor em RON), gravados juntos.
+    Valores(Vec<(String, String)>),
 }
 
 impl Resultado {

@@ -293,6 +293,11 @@ fn proposta(app: &mut App, ui: &mut egui::Ui, p: &Proposta) {
                 &[("familia", vx(&familia)), ("ron", vx(&ron))],
             ),
             Proposta::Replicacoes(n) => fx("ui-resultado-run_replications", &[("n", vx(&n))]),
+            Proposta::Valores(v) => v
+                .iter()
+                .map(|(k, x)| fx("doe-fator_igual", &[("n", vx(&k)), ("v", vx(&x))]))
+                .collect::<Vec<_>>()
+                .join("\n"),
         };
         ui.monospace(texto);
         match app.modelo.as_ref() {
@@ -327,7 +332,7 @@ fn proposta(app: &mut App, ui: &mut egui::Ui, p: &Proposta) {
                         Proposta::Dist { .. } => {
                             app.dialogo = Some(Dialogo::AplicarDist { campo: 0 });
                         }
-                        Proposta::Replicacoes(_) => {
+                        Proposta::Replicacoes(_) | Proposta::Valores(_) => {
                             app.aplicar_proposta(None);
                         }
                     }
