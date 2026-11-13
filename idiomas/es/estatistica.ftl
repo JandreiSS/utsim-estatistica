@@ -805,3 +805,17 @@ ui-resultado-atipicos = atípicos
 ui-resultado-valor = valor
 ui-resultado-dados = datos
 ui-resultado-pontos = puntos
+doe-baixo_menor_que_alto = { $n }: el nivel bajo debe ser menor que el alto
+doe-falta_um_nivel = { $n }: complete los dos niveles (bajo y alto) o ninguno
+doe-fator_igual = { $n } = { $v }
+doe-fator_sem_niveis_fora_do_centro = La columna { $n } no tiene los niveles del plan y no está centrada en cero: el análisis la lee como codificada (−1 y +1). Si está en unidades del proceso, cree el plan con los niveles del proceso o codifique la columna.
+doe-melhor_ponto_no_processo = mejor punto en el proceso: { $n }
+doe-nivel_invalido = nivel no válido: '{ $t }' (separe los niveles con punto y coma)
+doe-nivel_no_processo = nivel en el proceso
+doe-no_processo = ; en el proceso: { $ponto }
+doe-ponto_estacionario_no_processo = punto estacionario en el proceso: { $n }
+doe-um_nivel_por_fator = dé un nivel por factor ({ $k }), separados por punto y coma; llegaron { $n }
+ui-dialogos-com_os_niveis_no_processo = Con los niveles del proceso completados, los factores vienen en unidades del proceso; los análisis del DOE los codifican solos y muestran el punto encontrado en las dos escalas.
+ui-dialogos-niveis_separados_por_ponto_e_virgula = separados por punto y coma (vacío: codificado)
+ui-dialogos-nivel_alto_no_processo = Nivel alto (+1) en el proceso
+ui-dialogos-nivel_baixo_no_processo = Nivel bajo (−1) en el proceso

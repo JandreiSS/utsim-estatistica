@@ -807,3 +807,17 @@ ui-resultado-atipicos = aberrantes
 ui-resultado-valor = valeur
 ui-resultado-dados = données
 ui-resultado-pontos = points
+doe-baixo_menor_que_alto = { $n } : le niveau bas doit être inférieur au niveau haut
+doe-falta_um_nivel = { $n } : remplissez les deux niveaux (bas et haut) ou aucun
+doe-fator_igual = { $n } = { $v }
+doe-fator_sem_niveis_fora_do_centro = La colonne { $n } n'a pas les niveaux du plan et n'est pas centrée sur zéro : l'analyse la lit comme codée (−1 et +1). Si elle est en unités du procédé, créez le plan avec les niveaux du procédé ou codez la colonne.
+doe-melhor_ponto_no_processo = meilleur point dans le procédé : { $n }
+doe-nivel_invalido = niveau non valide : '{ $t }' (séparez les niveaux par des points-virgules)
+doe-nivel_no_processo = niveau dans le procédé
+doe-no_processo =  ; dans le procédé : { $ponto }
+doe-ponto_estacionario_no_processo = point stationnaire dans le procédé : { $n }
+doe-um_nivel_por_fator = donnez un niveau par facteur ({ $k }), séparés par des points-virgules ; reçus : { $n }
+ui-dialogos-com_os_niveis_no_processo = Avec les niveaux du procédé remplis, les facteurs sont dans les unités du procédé ; les analyses du plan d'expériences les codent d'elles-mêmes et montrent le point trouvé dans les deux échelles.
+ui-dialogos-niveis_separados_por_ponto_e_virgula = séparés par des points-virgules (vide : codé)
+ui-dialogos-nivel_alto_no_processo = Niveau haut (+1) dans le procédé
+ui-dialogos-nivel_baixo_no_processo = Niveau bas (−1) dans le procédé
