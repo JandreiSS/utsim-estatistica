@@ -829,3 +829,24 @@ ui-resultado-atipicos = atípicos
 ui-resultado-valor = valor
 ui-resultado-dados = dados
 ui-resultado-pontos = pontos
+
+# Pedidos de outros apps (atender.rs)
+atender-acao_nao_atendida = O UTSim Estatística não atende o pedido "{ $acao }".
+atender-fator_repetido = { $n }: o fator aparece duas vezes no pedido
+atender-modelo_nao_encontrado = O modelo do pedido não foi encontrado: { $caminho }
+atender-sim = sim
+atender-nao = não
+atender-nome_reservado = { $n }: este nome é de uma coluna do plano; dê outro nome ao fator
+atender-o_pedido_nao_traz_o = O pedido não traz o modelo (contexto.modelo).
+atender-o_plano_nao_foi_criado = O plano não foi criado.
+atender-orcamento_pequeno = { $n } corridas não bastam: o menor plano para estes fatores tem { $m } corridas.
+atender-pedido_de_plano_criado = Pedido de { $de }: { $tipo } com { $n } corridas criado. Confira os campos e rode no modelo.
+atender-pedido_somente_leitura = O pedido é só de leitura: a proposta não vai ao modelo.
+atender-pelo_menos_dois_fatores = O plano pede pelo menos dois fatores.
+atender-respostas_que_o_modelo_nao = Respostas pedidas que o modelo não devolveu: { $lista }
+atender-resumo = Plano de { $corridas } corridas. Rodado no modelo: { $rodada }. Gravado no modelo: { $gravado }.
+
+# Pedidos de outros apps (atender.rs)
+atender-fatores_demais = { $k } fatores é mais do que cabe em qualquer plano.
+atender-inteiro_sem_centro = { $n }: num campo inteiro, os níveis têm de ser inteiros com um inteiro no meio (por exemplo, 1 e 3)
+atender-sem_unidade = Abra ou crie uma unidade para atender o pedido: o pedido não indica uma e não há unidade recente.

@@ -27,8 +27,10 @@ fn main() -> ExitCode {
             }
             "--ajuda" | "--help" | "-h" => {
                 println!(
-                    "utsim-estatistica [--utsim-abrir=<arquivo.csv|arquivo.xlsx>]\n  abre a janela \
-                     do UTSim Estatística; com --utsim-abrir, já numa planilha com o arquivo"
+                    "utsim-estatistica [--utsim-abrir=<arquivo.csv|arquivo.xlsx>] \
+                     [--utsim-pedido=<id.utsim-pedido.json>]\n  abre a janela do UTSim \
+                     Estatística; com --utsim-abrir, já numa planilha com o arquivo; com \
+                     --utsim-pedido, atende o pedido de outro app (planejar_experimento)"
                 );
                 return ExitCode::SUCCESS;
             }
@@ -58,7 +60,9 @@ fn main() -> ExitCode {
             utsim_ui_tema::install(&cc.egui_ctx);
             utsim_ui_tema::usar_cor_do_app(&cc.egui_ctx, utsim_estatistica_app::app::COR_APP);
             let mut app = App::new(utsim_estatistica_app::app::arquivo_config());
-            if let Some(c) = arquivo_a_abrir() {
+            if let Some(c) = utsim_troca::caminho_do_pedido(std::env::args().skip(1)) {
+                app.atender_pedido(&c);
+            } else if let Some(c) = arquivo_a_abrir() {
                 app.abrir_externo(&c);
             }
             Ok(Box::new(app))

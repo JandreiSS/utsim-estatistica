@@ -184,12 +184,13 @@ impl Criar {
 }
 
 /// Os nomes das colunas fixas da planilha do plano: um fator não pode usá-los.
-const RESERVADOS: [&str; 5] = [
+const RESERVADOS: [&str; 6] = [
     "Ordem padrão",
     "Ordem de execução",
     "Bloco",
     "Ponto",
     COL_RESPOSTA,
+    crate::simulacao::COL_REPLICACAO,
 ];
 
 fn utsim_doe_letra(i: usize) -> String {
@@ -800,7 +801,7 @@ impl CampoModelo {
         self.valor.replace(MARCA_NIVEL, &x)
     }
 
-    fn conferir(&self, fator: &str) -> Result<(), String> {
+    pub(crate) fn conferir(&self, fator: &str) -> Result<(), String> {
         let chave = self.chave.trim();
         if chave.is_empty() || !chave.contains('.') {
             return Err(fx("doe-escolha_o_campo_do_fator", &[("n", vx(&fator))]));

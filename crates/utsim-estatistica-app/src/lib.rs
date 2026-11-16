@@ -9,12 +9,16 @@
 //! (`analise_simulacao`), e a proposta gravada no modelo com a trava e o desfazer
 //! (`modelo`).
 //!
+//! E3: planos de experimento, superfície e desejabilidade (`doe`), a rodada do plano no
+//! modelo e o pedido `planejar_experimento` de outro app (`atender`).
+//!
 //! Os módulos sem janela (`planilha`, `calculadora`, `importar`, `analise`, `relatorio`,
 //! `projeto`, `qualidade`, `simulacao`, `modelo`) são testados sem renderizador.
 
 pub mod analise;
 pub mod analise_simulacao;
 pub mod app;
+pub mod atender;
 pub mod calculadora;
 pub mod doe;
 pub mod exportar;

@@ -35,12 +35,12 @@ Levantamento feito no código em 2026-11-09.
 
 - Não há planilha editável com colunas tipadas nem as operações de dados (empilhar, desempilhar, codificar, subconjunto, calculadora).
 - Não há leitor de xlsx.
-- DOE só de dois níveis: faltam Plackett-Burman, superfície de resposta (composto central, Box-Behnken), desejabilidade e a ligação com o simulador. (Os planos, o modelo de segunda ordem e a desejabilidade já estão em `utsim-doe` e no menu DOE do app; faltam a ligação com o simulador e as unidades do processo nos fatores.)
+- DOE: feito na E3 (es-0.4.3): planos, superfície, desejabilidade, unidades do processo, a rodada no simulador, o melhor ponto gravado no modelo e o pedido `planejar_experimento`.
 - Regressão só linear múltipla: faltam GLM com fatores aleatórios e aninhados, stepwise, logística.
 - Faltam transformação de Johnson e intervalos de tolerância.
 - Confiabilidade: Weibull existe sem censura; faltam censura, Kaplan-Meier, B10 e gráficos de probabilidade com censura.
 - Faltam assistente guiado com boletim, séries temporais, bootstrap e equivalência (TOST).
-- `utsim-troca` existe (pedido, resposta, hashes, argumentos). O Estatística já abre a ferramenta no Qualidade pelos argumentos diretos; falta o Qualidade ler `--utsim-pedido` e gravar a resposta, e o Estatística atender `analisar` e `ajustar_distribuicao`.
+- `utsim-troca` existe (pedido, resposta, hashes, argumentos). O Estatística já abre a ferramenta no Qualidade pelos argumentos diretos; o Qualidade já lê `--utsim-pedido` e grava a resposta, e o Estatística atende `planejar_experimento`; falta atender `analisar` e `ajustar_distribuicao`.
 
 ---
 
@@ -209,3 +209,14 @@ Versão es-0.2.0. Feito:
 Depois da es-0.2.0 (resto da E2): exportar a planilha em xlsx (`rust_xlsxwriter` =0.102.0, abas Dados e Origem); as medições simuladas das características por `utsim_qualidade_core::simulado::rodar`, em formato longo; Pareto no menu Qualidade, com o CSV `categoria;contagem` já contado (ou somado por uma coluna de números); `--utsim-abrir=<csv ou xlsx>`.
 
 Fica para depois: `utsim-troca` e os pedidos (`ajustar_distribuicao` chega pela tela, ainda não por pedido de outro app), e o Qualidade lendo os CSV de capacidade, MSA e Pareto na área Ferramentas.
+
+---
+
+## 9. O que a E3 entrega (registro)
+
+- es-0.3.0: crate `utsim-doe` (Plackett-Burman, composto central com blocos, Box-Behnken, modelo de segunda ordem, desejabilidade) e o menu DOE (criar plano, superfície, desejabilidade).
+- es-0.4.1: fatores nas unidades do processo (`Coluna::niveis_doe`).
+- es-0.4.2: "Rodar o plano no modelo" (decisão D6) e o melhor ponto gravado no modelo com a trava e o desfazer (`tests/doe_modelo.rs`).
+- es-0.4.3: o pedido `planejar_experimento` (`atender.rs`, `tests/pedido_doe.rs`). O plano sai do orçamento de corridas; a resposta leva o plano, a rodada, o melhor ponto aplicado e o que foi gravado.
+
+Fica para depois: o ponto estacionário como proposta (só dentro da região), cancelar a rodada, as replicações padrão lidas do modelo e os nomes das colunas do plano traduzidos.

@@ -147,6 +147,8 @@ pub struct App {
     pub modelo: Option<ModeloAberto>,
     /// Uma simulação rodando em segundo plano: o arquivo e o canal do resultado.
     pub simulando: Option<(PathBuf, Receiver<Result<Planilha, String>>)>,
+    /// O pedido de outro app (`--utsim-pedido`), respondido ao fechar.
+    pub recebido: Option<crate::atender::Recebido>,
     versao_lida: u64,
 }
 
@@ -186,11 +188,12 @@ impl App {
             varrido: None,
             modelo: None,
             simulando: None,
+            recebido: None,
             versao_lida: u64::MAX,
         }
     }
 
-    fn autor(&self) -> String {
+    pub(crate) fn autor(&self) -> String {
         self.sessao
             .unidade
             .as_ref()
@@ -212,7 +215,7 @@ impl App {
             .unwrap_or_default();
     }
 
-    fn recarregar_lista(&mut self) {
+    pub(crate) fn recarregar_lista(&mut self) {
         self.versao_lida = u64::MAX;
         self.sincronizar();
     }
@@ -346,16 +349,7 @@ impl App {
     /// planilha nova e abre nela. Sem unidade aberta, tenta a última unidade usada; se não
     /// houver, a planilha fica aberta sem gravar e a barra pede uma unidade.
     pub fn abrir_externo(&mut self, caminho: &Path) -> bool {
-        if self.sessao.unidade.is_none() {
-            let (ultima, autor) = (
-                self.sessao.config.ultima_unidade.clone(),
-                self.sessao.config.autor.clone(),
-            );
-            if !ultima.trim().is_empty() && Path::new(&ultima).is_dir() {
-                self.sessao.abrir(Path::new(&ultima), &autor);
-                self.recarregar_lista();
-            }
-        }
+        self.abrir_ultima_unidade();
         if self.sessao.unidade.is_some() {
             return self.importar(caminho, None);
         }
@@ -377,6 +371,21 @@ impl App {
                 self.sessao.falhar(e);
                 false
             }
+        }
+    }
+
+    /// Sem unidade aberta, abre a última usada, se ela ainda existe.
+    pub(crate) fn abrir_ultima_unidade(&mut self) {
+        if self.sessao.unidade.is_some() {
+            return;
+        }
+        let (ultima, autor) = (
+            self.sessao.config.ultima_unidade.clone(),
+            self.sessao.config.autor.clone(),
+        );
+        if !ultima.trim().is_empty() && Path::new(&ultima).is_dir() {
+            self.sessao.abrir(Path::new(&ultima), &autor);
+            self.recarregar_lista();
         }
     }
 
@@ -424,6 +433,7 @@ impl App {
                             ("c", vx(&c)),
                         ],
                     ));
+                    self.notar_rodada(l, caminho);
                 }
                 ok
             }
@@ -672,6 +682,20 @@ impl App {
                 .falhar(tx("app-este_resultado_nao_propoe_mudanca"));
             return false;
         };
+        let do_pedido = self
+            .recebido
+            .as_ref()
+            .zip(self.modelo.as_ref())
+            .is_some_and(|(r, m)| r.do_modelo(m.arquivo()));
+        if do_pedido
+            && self
+                .recebido
+                .as_ref()
+                .is_some_and(|r| r.pedido.somente_leitura)
+        {
+            self.sessao.falhar(tx("atender-pedido_somente_leitura"));
+            return false;
+        }
         let Some(m) = self.modelo.as_mut() else {
             self.sessao.falhar(tx("app-abra_o_modelo_antes_de"));
             return false;
@@ -682,6 +706,11 @@ impl App {
             (Proposta::Replicacoes(n), _) => m.aplicar_replicacoes(*n),
             (Proposta::Valores(v), _) => m.aplicar_valores(v),
         };
+        if let (Ok(()), Proposta::Valores(v), true) = (&r, &prop, do_pedido)
+            && let Some(rec) = self.recebido.as_mut()
+        {
+            rec.aplicado = Some(v.clone());
+        }
         // Os dados vieram de outro modelo (uma cópia, por exemplo): aplica, mas avisa.
         let outro = matches!(prop, Proposta::Valores(_))
             && match (self.modelo_sugerido(), self.modelo.as_ref()) {
@@ -708,6 +737,13 @@ impl App {
 
     pub fn desfazer_modelo(&mut self) -> bool {
         let ok = self.modelo.as_mut().is_some_and(ModeloAberto::desfazer);
+        // O melhor ponto desfeito não está mais no modelo; aplicado de novo, volta.
+        if ok
+            && let (Some(rec), Some(m)) = (self.recebido.as_mut(), self.modelo.as_ref())
+            && rec.do_modelo(m.arquivo())
+        {
+            rec.aplicado = None;
+        }
         if ok {
             self.sessao.avisar(tx("app-ultimo_passo_desfeito"));
         }
@@ -720,6 +756,13 @@ impl App {
         };
         match m.gravar() {
             Ok(()) => {
+                if let Some(rec) = self
+                    .recebido
+                    .as_mut()
+                    .filter(|r| r.do_modelo(m.arquivo()) && !m.passos.is_empty())
+                {
+                    rec.gravado = m.passos.clone();
+                }
                 let msg = fx(
                     "app-modelo_gravado_em",
                     &[("arquivo", vx(&m.arquivo().display()))],
@@ -1435,6 +1478,12 @@ impl eframe::App for App {
         utsim_ui_tema::maximizar_no_inicio(ui.ctx());
         self.draw(ui);
     }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if let Some(Err(e)) = self.responder_pedido() {
+            eprintln!("resposta do pedido: {e}");
+        }
+    }
 }
 
 /// Os tipos de análise de um grupo do menu (para os testes e o manual).
@@ -1443,7 +1492,7 @@ pub fn itens_do_menu(g: Grupo) -> Vec<Tipo> {
 }
 
 /// Os dois caminhos apontam para o mesmo arquivo (comparados já resolvidos, quando dá).
-fn mesmo_arquivo(a: &Path, b: &Path) -> bool {
+pub(crate) fn mesmo_arquivo(a: &Path, b: &Path) -> bool {
     match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
         (Ok(x), Ok(y)) => x == y,
         _ => a == b,
