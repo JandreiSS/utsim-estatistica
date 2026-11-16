@@ -85,6 +85,7 @@ pub enum Tipo {
     ProbNormal,
     Dispersao,
     Equivalencia,
+    Tolerancia,
     Cenarios,
     Precisao,
     AjusteDistribuicao,
@@ -153,7 +154,7 @@ const fn opcao(rotulo: &'static str, opcoes: &'static [&'static str]) -> Campo {
 }
 
 impl Tipo {
-    pub const TODOS: [Tipo; 29] = [
+    pub const TODOS: [Tipo; 30] = [
         Tipo::Descritiva,
         Tipo::Normalidade,
         Tipo::TUma,
@@ -163,6 +164,7 @@ impl Tipo {
         Tipo::DuasProporcoes,
         Tipo::Variancias,
         Tipo::Equivalencia,
+        Tipo::Tolerancia,
         Tipo::Anova,
         Tipo::AnovaDois,
         Tipo::MannWhitney,
@@ -211,6 +213,7 @@ impl Tipo {
             Tipo::ProbNormal => tx("analise-grafico_de_probabilidade_normal"),
             Tipo::Dispersao => tx("analise-grafico_de_dispersao"),
             Tipo::Equivalencia => tx("analise-equivalencia_tost"),
+            Tipo::Tolerancia => tx("analise-tolerancia-intervalo_de_tolerancia"),
             Tipo::Cenarios => tx("analise-comparar_cenarios"),
             Tipo::Precisao => tx("analise-precisao_e_replicacoes_necessarias"),
             Tipo::AjusteDistribuicao => tx("analise-ajuste_de_distribuicao"),
@@ -229,7 +232,8 @@ impl Tipo {
             | Tipo::Proporcao
             | Tipo::DuasProporcoes
             | Tipo::Variancias
-            | Tipo::Equivalencia => Grupo::Basica,
+            | Tipo::Equivalencia
+            | Tipo::Tolerancia => Grupo::Basica,
             Tipo::Anova | Tipo::AnovaDois => Grupo::Anova,
             Tipo::MannWhitney
             | Tipo::Wilcoxon
@@ -327,6 +331,26 @@ impl Tipo {
             ],
             Tipo::Boxplot => vec![colunas(tx("analise-variaveis"), 1)],
             Tipo::Dispersao => vec![coluna(tx("analise-x")), coluna(tx("analise-y"))],
+            Tipo::Tolerancia => vec![
+                coluna(tx("analise-variavel")),
+                opcao(
+                    tx("analise-tolerancia-metodo"),
+                    &[
+                        "analise-tolerancia-normal",
+                        "analise-tolerancia-nao_parametrico",
+                    ],
+                ),
+                opcao(
+                    tx("analise-tolerancia-limites"),
+                    &[
+                        "analise-tolerancia-dois_lados",
+                        "analise-tolerancia-so_inferior",
+                        "analise-tolerancia-so_superior",
+                    ],
+                ),
+                numero(tx("analise-tolerancia-cobertura"), 0.95),
+                numero(tx("analise-tolerancia-confianca"), 0.95),
+            ],
             Tipo::Equivalencia => vec![
                 coluna(tx("analise-amostra_1")),
                 coluna(tx("analise-amostra_2")),
@@ -1216,6 +1240,7 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
             r
         }
         Tipo::Equivalencia => crate::analise_simulacao::equivalencia(pedido, p)?,
+        Tipo::Tolerancia => crate::tolerancia::tolerancia(pedido, p)?,
         Tipo::Cenarios => crate::analise_simulacao::cenarios(pedido, p)?,
         Tipo::Precisao => crate::analise_simulacao::precisao(pedido, p)?,
         Tipo::AjusteDistribuicao => crate::analise_simulacao::ajuste(pedido, p)?,

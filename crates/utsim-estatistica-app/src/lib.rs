@@ -31,6 +31,7 @@ pub mod qualidade;
 pub mod relatorio;
 pub mod simulacao;
 pub mod texto;
+pub mod tolerancia;
 pub mod ui_dialogos;
 pub mod ui_modelo;
 pub mod ui_planilha;

@@ -856,3 +856,28 @@ doe-col_resposta = Response
 doe-ponto_fatorial = factorial
 doe-ponto_axial = axial
 doe-ponto_centro = center
+
+# Intervalo de tolerância (E4)
+analise-tolerancia-intervalo_de_tolerancia = Tolerance interval
+analise-tolerancia-metodo = Method
+analise-tolerancia-normal = normal (x̄ ± k·s)
+analise-tolerancia-nao_parametrico = nonparametric (ordered values)
+analise-tolerancia-limites = Limits
+analise-tolerancia-dois_lados = two-sided
+analise-tolerancia-so_inferior = lower only
+analise-tolerancia-so_superior = upper only
+analise-tolerancia-cobertura = Coverage (proportion of the population)
+analise-tolerancia-confianca = Confidence
+analise-tolerancia-niveis_entre_0_e_1 = Coverage and confidence must be between 0 and 1 (or between 0 and 100%).
+analise-tolerancia-posto_inferior = rank of the lower limit
+analise-tolerancia-posto_superior = rank of the upper limit
+analise-tolerancia-confianca_atingida = confidence reached
+analise-tolerancia-poucos_valores = With { $n } values, the sample extremes only reach { $conf } confidence; at least { $min } values are needed.
+analise-tolerancia-fator_k = k factor
+analise-tolerancia-dados_nao_normais = The data do not look normal (Anderson-Darling, p = { $p }); the normal interval may be wrong. See the nonparametric one.
+analise-tolerancia-limite_inferior = lower tolerance limit
+analise-tolerancia-limite_superior = upper tolerance limit
+analise-tolerancia-conclusao_dois_lados = With { $conf } confidence, at least { $cob } of the values of { $nome } lie between { $lo } and { $hi }.
+analise-tolerancia-conclusao_inferior = With { $conf } confidence, at least { $cob } of the values of { $nome } lie above { $lo }.
+analise-tolerancia-conclusao_superior = With { $conf } confidence, at least { $cob } of the values of { $nome } lie below { $hi }.
+analise-tolerancia-histograma_de = Histogram of { $nome }

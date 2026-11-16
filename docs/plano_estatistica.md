@@ -37,7 +37,7 @@ Levantamento feito no código em 2026-11-09.
 - Não há leitor de xlsx.
 - DOE: feito na E3 (es-0.4.3): planos, superfície, desejabilidade, unidades do processo, a rodada no simulador, o melhor ponto gravado no modelo e o pedido `planejar_experimento`.
 - Regressão só linear múltipla: faltam GLM com fatores aleatórios e aninhados, stepwise, logística.
-- Faltam transformação de Johnson e intervalos de tolerância.
+- Falta a transformação de Johnson (os intervalos de tolerância entraram na es-0.6.0).
 - Confiabilidade: Weibull existe sem censura; faltam censura, Kaplan-Meier, B10 e gráficos de probabilidade com censura.
 - Faltam assistente guiado com boletim, séries temporais, bootstrap e equivalência (TOST).
 - `utsim-troca` existe (pedido, resposta, hashes, argumentos). O Estatística já abre a ferramenta no Qualidade pelos argumentos diretos; o Qualidade já lê `--utsim-pedido` e grava a resposta, e o Estatística atende `planejar_experimento`; falta atender `analisar` e `ajustar_distribuicao`.
@@ -63,7 +63,7 @@ Situação: **sim** (pronto numa crate), **parcial**, **não**. Prioridade: P1 e
 | Básica | Igualdade de variâncias (Levene, Bartlett) | sim | `utsim-stats::variances` | P1 | E1 |
 | Básica | Correlação (Pearson, Spearman, matriz) | sim | `utsim-stats::correlation` | P1 | E1 |
 | Básica | Equivalência (TOST) | não | `utsim-stats` | P2 | E2 |
-| Básica | Intervalos de tolerância | não | `utsim-stats` | P2 | E4 |
+| Básica | Intervalos de tolerância | sim (es-0.6.0) | `utsim-stats` | P2 | E4 |
 | ANOVA | Um fator com Tukey | sim | `utsim-stats::hypothesis` | P1 | E1 |
 | ANOVA | Dois fatores | sim | `utsim-stats::anova2` | P1 | E1 |
 | ANOVA | GLM com fatores aleatórios e aninhados | não | `utsim-stats` | P2 | E4 |
@@ -220,3 +220,11 @@ Fica para depois: `utsim-troca` e os pedidos (`ajustar_distribuicao` chega pela 
 - es-0.4.3: o pedido `planejar_experimento` (`atender.rs`, `tests/pedido_doe.rs`). O plano sai do orçamento de corridas; a resposta leva o plano, a rodada, o melhor ponto aplicado e o que foi gravado.
 
 Fica para depois: o ponto estacionário como proposta (só dentro da região), cancelar a rodada, as replicações padrão lidas do modelo e os nomes das colunas do plano traduzidos.
+
+---
+
+## 10. O que a E4 entrega (registro)
+
+- es-0.6.0: intervalos de tolerância em `utsim_stats::tolerance` (normal com fatores exatos de dois lados e de um lado, não paramétrico por estatísticas de ordem, com a confiança atingida e o tamanho mínimo) e a análise "Intervalo de tolerância" no menu Estatística básica (`tolerancia.rs`, `tests/tolerancia.rs`).
+
+Fica para depois, ainda na E4: a transformação de Johnson, GLM com fatores aleatórios e aninhados, stepwise, logística binária e as receitas movidas para `utsim-analises`.

@@ -858,3 +858,28 @@ doe-col_resposta = Réponse
 doe-ponto_fatorial = factoriel
 doe-ponto_axial = axial
 doe-ponto_centro = centre
+
+# Intervalo de tolerância (E4)
+analise-tolerancia-intervalo_de_tolerancia = Intervalle de tolérance
+analise-tolerancia-metodo = Méthode
+analise-tolerancia-normal = normale (x̄ ± k·s)
+analise-tolerancia-nao_parametrico = non paramétrique (valeurs ordonnées)
+analise-tolerancia-limites = Limites
+analise-tolerancia-dois_lados = bilatéral
+analise-tolerancia-so_inferior = inférieure seulement
+analise-tolerancia-so_superior = supérieure seulement
+analise-tolerancia-cobertura = Couverture (proportion de la population)
+analise-tolerancia-confianca = Confiance
+analise-tolerancia-niveis_entre_0_e_1 = La couverture et la confiance doivent être entre 0 et 1 (ou entre 0 et 100 %).
+analise-tolerancia-posto_inferior = rang de la limite inférieure
+analise-tolerancia-posto_superior = rang de la limite supérieure
+analise-tolerancia-confianca_atingida = confiance atteinte
+analise-tolerancia-poucos_valores = Avec { $n } valeurs, les extrêmes de l’échantillon n’atteignent que { $conf } de confiance ; il faut au moins { $min } valeurs.
+analise-tolerancia-fator_k = facteur k
+analise-tolerancia-dados_nao_normais = Les données ne semblent pas normales (Anderson-Darling, p = { $p }) ; l’intervalle normal peut se tromper. Voir le non paramétrique.
+analise-tolerancia-limite_inferior = limite inférieure de tolérance
+analise-tolerancia-limite_superior = limite supérieure de tolérance
+analise-tolerancia-conclusao_dois_lados = Avec { $conf } de confiance, au moins { $cob } des valeurs de { $nome } sont entre { $lo } et { $hi }.
+analise-tolerancia-conclusao_inferior = Avec { $conf } de confiance, au moins { $cob } des valeurs de { $nome } sont au-dessus de { $lo }.
+analise-tolerancia-conclusao_superior = Avec { $conf } de confiance, au moins { $cob } des valeurs de { $nome } sont au-dessous de { $hi }.
+analise-tolerancia-histograma_de = Histogramme de { $nome }
