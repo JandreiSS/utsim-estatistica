@@ -846,3 +846,13 @@ atender-resumo = Plan de { $corridas } corridas. Ejecutado en el modelo: { $roda
 atender-fatores_demais = { $k } factores son más de los que caben en cualquier plan.
 atender-inteiro_sem_centro = { $n }: en un campo entero, los niveles deben ser enteros con un entero en el medio (por ejemplo, 1 y 3)
 atender-sem_unidade = Abra o cree una unidad para atender la solicitud: no indica ninguna y no hay unidad reciente.
+
+## As colunas da planilha do plano do DOE (lidas de volta em qualquer língua)
+doe-col_ordem_padrao = Orden estándar
+doe-col_ordem_execucao = Orden de ejecución
+doe-col_bloco = Bloque
+doe-col_ponto = Punto
+doe-col_resposta = Respuesta
+doe-ponto_fatorial = factorial
+doe-ponto_axial = axial
+doe-ponto_centro = centro

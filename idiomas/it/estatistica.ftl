@@ -848,3 +848,13 @@ atender-resumo = Piano di { $corridas } prove. Eseguito nel modello: { $rodada }
 atender-fatores_demais = { $k } fattori sono più di quanti ne possa contenere un piano.
 atender-inteiro_sem_centro = { $n }: in un campo intero, i livelli devono essere interi con un intero nel mezzo (ad esempio, 1 e 3)
 atender-sem_unidade = Apri o crea un'unità per gestire la richiesta: non ne indica nessuna e non c'è un'unità recente.
+
+## As colunas da planilha do plano do DOE (lidas de volta em qualquer língua)
+doe-col_ordem_padrao = Ordine standard
+doe-col_ordem_execucao = Ordine di esecuzione
+doe-col_bloco = Blocco
+doe-col_ponto = Punto
+doe-col_resposta = Risposta
+doe-ponto_fatorial = fattoriale
+doe-ponto_axial = assiale
+doe-ponto_centro = centro

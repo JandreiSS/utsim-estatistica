@@ -13,7 +13,7 @@
 //! planilha. Depois, o melhor ponto da desejabilidade vira uma proposta para o modelo,
 //! gravada sob a trava num passo de desfazer.
 
-use crate::texto::{fx, tx, vx};
+use crate::texto::{TEXTOS, fx, tx, vx};
 use utsim_doe::{
     Alpha, Desirability, Goal, Kind, Model, Nature, Region, Term, linear_terms, quadratic_terms,
 };
@@ -48,8 +48,24 @@ pub const MODELOS: [&str; 3] = [
 /// Os objetivos da desejabilidade.
 pub const OBJETIVOS: [&str; 3] = ["doe-maximizar", "doe-minimizar", "doe-alvo"];
 
-/// O nome da coluna da resposta na planilha criada.
-pub const COL_RESPOSTA: &str = "Resposta";
+/// As chaves dos nomes das colunas fixas da planilha do plano. A planilha sai na língua de
+/// agora e se lê de volta em qualquer uma das cinco ([`e_coluna`]).
+pub const COL_ORDEM_PADRAO: &str = "doe-col_ordem_padrao";
+pub const COL_ORDEM_EXECUCAO: &str = "doe-col_ordem_execucao";
+pub const COL_BLOCO: &str = "doe-col_bloco";
+pub const COL_PONTO: &str = "doe-col_ponto";
+/// A chave do nome da coluna da resposta na planilha criada.
+pub const COL_RESPOSTA: &str = "doe-col_resposta";
+
+/// Se `nome` é a coluna fixa `chave` (uma das `COL_*`) em alguma das cinco línguas: uma
+/// planilha criada em inglês continua sendo um plano quando aberta em português.
+pub fn e_coluna(nome: &str, chave: &str) -> bool {
+    TEXTOS.em_todas(chave).iter().any(|n| n == nome)
+}
+
+fn indice_da_coluna(p: &Planilha, chave: &str) -> Option<usize> {
+    p.colunas.iter().position(|c| e_coluna(&c.nome, chave))
+}
 
 /// O pedido de um plano novo (o diálogo "DOE > Criar plano").
 #[derive(Clone, Debug, PartialEq)]
@@ -125,7 +141,7 @@ impl Criar {
             .map(|i| {
                 dados
                     .get(i)
-                    .filter(|s| !s.is_empty() && !RESERVADOS.contains(&s.as_str()))
+                    .filter(|s| !s.is_empty() && !reservado(s))
                     .cloned()
                     .unwrap_or_else(|| utsim_doe_letra(i))
             })
@@ -183,15 +199,19 @@ impl Criar {
     }
 }
 
-/// Os nomes das colunas fixas da planilha do plano: um fator não pode usá-los.
-const RESERVADOS: [&str; 6] = [
-    "Ordem padrão",
-    "Ordem de execução",
-    "Bloco",
-    "Ponto",
+/// As colunas fixas da planilha do plano: um fator não pode usar o nome delas, em nenhuma
+/// das cinco línguas.
+const RESERVADOS: [&str; 5] = [
+    COL_ORDEM_PADRAO,
+    COL_ORDEM_EXECUCAO,
+    COL_BLOCO,
+    COL_PONTO,
     COL_RESPOSTA,
-    crate::simulacao::COL_REPLICACAO,
 ];
+
+fn reservado(nome: &str) -> bool {
+    nome == crate::simulacao::COL_REPLICACAO || RESERVADOS.iter().any(|k| e_coluna(nome, k))
+}
 
 fn utsim_doe_letra(i: usize) -> String {
     utsim_stats::doe::letter(i).to_string()
@@ -342,28 +362,28 @@ pub fn planilha(c: &Criar, d: &utsim_doe::Design) -> Planilha {
         seq.iter().map(|x| f(x)).collect()
     };
     p.acrescentar(Coluna::nova(
-        "Ordem padrão",
+        tx(COL_ORDEM_PADRAO),
         Tipo::Numero,
         col(&|x| x.std_order.to_string()),
     ));
     p.acrescentar(Coluna::nova(
-        "Ordem de execução",
+        tx(COL_ORDEM_EXECUCAO),
         Tipo::Numero,
         col(&|x| x.run_order.to_string()),
     ));
     p.acrescentar(Coluna::nova(
-        "Bloco",
+        tx(COL_BLOCO),
         Tipo::Numero,
         col(&|x| x.block.to_string()),
     ));
     p.acrescentar(Coluna::nova(
-        "Ponto",
+        tx(COL_PONTO),
         Tipo::Texto,
         col(&|x| {
             match x.kind {
-                Kind::Factorial => "fatorial",
-                Kind::Axial => "axial",
-                Kind::Center => "centro",
+                Kind::Factorial => tx("doe-ponto_fatorial"),
+                Kind::Axial => tx("doe-ponto_axial"),
+                Kind::Center => tx("doe-ponto_centro"),
             }
             .to_string()
         }),
@@ -391,7 +411,7 @@ pub fn planilha(c: &Criar, d: &utsim_doe::Design) -> Planilha {
         }
     }
     p.acrescentar(Coluna::nova(
-        COL_RESPOSTA,
+        tx(COL_RESPOSTA),
         Tipo::Numero,
         vec![String::new(); seq.len()],
     ));
@@ -824,16 +844,19 @@ impl CampoModelo {
     }
 }
 
-/// As colunas de fator de uma planilha do plano: entre "Ponto" e a primeira coluna de
-/// resposta (`Resposta` ou, depois de rodar no modelo, `replicacao`).
+/// As colunas de fator de uma planilha do plano: entre a coluna do ponto e a primeira coluna
+/// de resposta (a da resposta ou, depois de rodar no modelo, `replicacao`). Os nomes valem em
+/// qualquer das cinco línguas.
 pub fn colunas_de_fator(p: &Planilha) -> Option<Vec<usize>> {
-    let ponto = p.indice("Ponto")?;
+    let ponto = indice_da_coluna(p, COL_PONTO)?;
     let fim = p
         .colunas
         .iter()
         .enumerate()
         .skip(ponto + 1)
-        .find(|(_, c)| c.nome == COL_RESPOSTA || c.nome == crate::simulacao::COL_REPLICACAO)
+        .find(|(_, c)| {
+            e_coluna(&c.nome, COL_RESPOSTA) || c.nome == crate::simulacao::COL_REPLICACAO
+        })
         .map(|(i, _)| i)?;
     let v: Vec<usize> = (ponto + 1..fim).collect();
     (!v.is_empty()).then_some(v)
@@ -1029,6 +1052,31 @@ mod tests {
         let last = p.colunas.len() - 1;
         p.colunas[last].celulas = vals;
         p
+    }
+
+    #[test]
+    fn plano_criado_numa_lingua_se_le_em_outra() {
+        use utsim_idiomas::Idioma;
+        let c = Criar {
+            nomes: "Temperatura, Pressão".into(),
+            fatores: 2,
+            centros: 1,
+            ..Criar::default()
+        };
+        let d = c.gerar().unwrap();
+        utsim_idiomas::definir_nesta_thread(Some(Idioma::En));
+        let p = planilha(&c, &d);
+        assert_eq!(p.nomes()[3], "Point");
+        assert_eq!(p.nomes()[6], "Response");
+        utsim_idiomas::definir_nesta_thread(Some(Idioma::PtBr));
+        assert_eq!(colunas_de_fator(&p), Some(vec![4, 5]));
+        // Um fator não pode se chamar como uma coluna fixa, em nenhuma língua.
+        let c = Criar {
+            nomes: "Response, Bloque".into(),
+            ..c
+        };
+        assert_eq!(c.nomes_dos_fatores(), vec!["A", "B"]);
+        utsim_idiomas::definir_nesta_thread(None);
     }
 
     #[test]

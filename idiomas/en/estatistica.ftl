@@ -846,3 +846,13 @@ atender-resumo = Plan with { $corridas } runs. Run in the model: { $rodada }. Sa
 atender-fatores_demais = { $k } factors are more than any plan can hold.
 atender-inteiro_sem_centro = { $n }: in an integer field, the levels must be integers with an integer midpoint (for example, 1 and 3)
 atender-sem_unidade = Open or create a unit to handle the request: it does not name one and there is no recent unit.
+
+## As colunas da planilha do plano do DOE (lidas de volta em qualquer língua)
+doe-col_ordem_padrao = Standard order
+doe-col_ordem_execucao = Run order
+doe-col_bloco = Block
+doe-col_ponto = Point
+doe-col_resposta = Response
+doe-ponto_fatorial = factorial
+doe-ponto_axial = axial
+doe-ponto_centro = center
