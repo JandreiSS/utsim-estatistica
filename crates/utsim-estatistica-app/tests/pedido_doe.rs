@@ -50,10 +50,11 @@ fn plano_pelo_orcamento() {
     // Dois fatores sem orçamento: o composto central de face centrada, seis centros.
     let c = plano_para(2, None, 1).unwrap();
     assert_eq!((c.plano, c.alfa, c.centros), (1, 1, 6));
-    // Três fatores em 15 corridas: o composto (8 + 6 + 3) não cabe, o Box-Behnken (12 + 3)
-    // cabe.
+    // Três fatores em 15 corridas: o composto ainda cabe, com um centro (8 + 6 + 1); em 14,
+    // nem ele nem o Box-Behnken (12 + 3) cabem, e sobra a triagem.
     let c = plano_para(3, Some(15), 1).unwrap();
-    assert_eq!((c.plano, c.centros), (2, 3));
+    assert_eq!((c.plano, c.centros), (1, 1));
+    assert_eq!(plano_para(3, Some(14), 1).unwrap().plano, 0);
     assert!(c.gerar().unwrap().points.len() <= 15);
     // Seis fatores sem orçamento: a triagem.
     let c = plano_para(6, None, 1).unwrap();
