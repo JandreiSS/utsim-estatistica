@@ -160,15 +160,7 @@ pub fn arquivo_config() -> Option<PathBuf> {
 impl App {
     pub fn new(config: Option<PathBuf>) -> App {
         let sessao = Sessao::nova(config);
-        // A língua guardada; sem ela, a de agora (a do sistema, posta pelo `main`).
-        if let Some(i) = sessao
-            .config
-            .idioma
-            .as_deref()
-            .and_then(utsim_idiomas::Idioma::de_codigo)
-        {
-            utsim_idiomas::definir(i);
-        }
+        sessao.usar_idioma_guardado();
         App {
             sessao,
             tela: Tela::Unidade,
@@ -1300,12 +1292,7 @@ impl App {
         }
         .mostrar(ui, &mut self.tela);
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-            let mut i = utsim_idiomas::atual();
-            if utsim_idiomas::seletor(ui, "idioma", &mut i) {
-                utsim_idiomas::definir(i);
-                self.sessao.config.idioma = Some(i.codigo().to_string());
-                self.sessao.gravar_config();
-            }
+            self.sessao.seletor_de_idioma(ui);
         });
     }
 
