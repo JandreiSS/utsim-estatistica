@@ -54,7 +54,10 @@ fn intervalo_nao_parametrico_avisa_quando_faltam_valores() {
     let p = planilha(&xs);
     let r = analise::executar(&pedido(&p, 1, 0, 0.90, 0.95), &p).unwrap();
     assert_eq!(r.valor(tx("analise-tolerancia-limite_inferior")), Some(1.0));
-    assert_eq!(r.valor(tx("analise-tolerancia-limite_superior")), Some(46.0));
+    assert_eq!(
+        r.valor(tx("analise-tolerancia-limite_superior")),
+        Some(46.0)
+    );
     assert!(r.avisos.is_empty());
     let p = planilha(&xs[..30]);
     let r = analise::executar(&pedido(&p, 1, 0, 0.90, 0.95), &p).unwrap();

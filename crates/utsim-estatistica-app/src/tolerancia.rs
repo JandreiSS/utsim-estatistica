@@ -24,7 +24,10 @@ fn pct(x: f64) -> String {
 
 pub(crate) fn tolerancia(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
     let i = p
-        .indice(pe.coluna(0).ok_or(tx("analise-simulacao-coluna_nao_escolhida"))?)
+        .indice(
+            pe.coluna(0)
+                .ok_or(tx("analise-simulacao-coluna_nao_escolhida"))?,
+        )
         .ok_or(tx("analise-simulacao-a_coluna_nao_existe_mais"))?;
     let nome = p.colunas[i].nome.clone();
     let nao_parametrico = pe.opcao(1) == 1;
@@ -53,8 +56,10 @@ pub(crate) fn tolerancia(pe: &Pedido, p: &Planilha) -> Result<Resultado, String>
             r.valores
                 .push((tx("analise-tolerancia-posto_superior").into(), k as f64));
         }
-        r.valores
-            .push((tx("analise-tolerancia-confianca_atingida").into(), t.achieved));
+        r.valores.push((
+            tx("analise-tolerancia-confianca_atingida").into(),
+            t.achieved,
+        ));
         if !t.enough {
             let min = tolerance::min_n_nonparametric(cob, conf, lados).unwrap_or(0);
             r.avisos.push(fx(
@@ -73,7 +78,8 @@ pub(crate) fn tolerancia(pe: &Pedido, p: &Planilha) -> Result<Resultado, String>
         r.valores.push(("n".into(), t.n as f64));
         r.valores.push(("média".into(), t.mean));
         r.valores.push(("desvio-padrão".into(), t.sd));
-        r.valores.push((tx("analise-tolerancia-fator_k").into(), t.k));
+        r.valores
+            .push((tx("analise-tolerancia-fator_k").into(), t.k));
         if let Some(ad) = utsim_quality::normality::anderson_darling(&xs)
             && ad.p_value < 0.05
         {
