@@ -883,3 +883,16 @@ analise-tolerancia-conclusao_dois_lados = Con { $conf } di confidenza, almeno { 
 analise-tolerancia-conclusao_inferior = Con { $conf } di confidenza, almeno { $cob } dei valori di { $nome } stanno sopra { $lo }.
 analise-tolerancia-conclusao_superior = Con { $conf } di confidenza, almeno { $cob } dei valori di { $nome } stanno sotto { $hi }.
 analise-tolerancia-histograma_de = Istogramma di { $nome }
+
+# Transformação de Johnson (E4)
+analise-johnson-transformacao_de_johnson = Trasformazione di Johnson
+analise-johnson-ao_menos_8 = Servono almeno 8 valori.
+analise-johnson-nenhuma_serve = Nessuna trasformazione di Johnson va bene per questi dati.
+analise-johnson-p_antes = p di Anderson-Darling prima
+analise-johnson-p_depois = p di Anderson-Darling dopo
+analise-johnson-conclusao = { $nome } trasformata dalla famiglia { $familia } di Johnson, { $formula }: Anderson-Darling dà p = { $p } sui valori trasformati.
+analise-johnson-ainda_nao_normal = Anche trasformati, i dati non sembrano normali (p = { $p }); usi un metodo che non supponga la normale.
+analise-johnson-valores_transformados = Valori trasformati ({ $familia })
+analise-johnson-transformado = trasformato
+analise-johnson-antes_de = Prima: { $nome }
+analise-johnson-depois_de = Dopo: { $nome } trasformata

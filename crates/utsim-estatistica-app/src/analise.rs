@@ -86,6 +86,7 @@ pub enum Tipo {
     Dispersao,
     Equivalencia,
     Tolerancia,
+    Johnson,
     Cenarios,
     Precisao,
     AjusteDistribuicao,
@@ -154,9 +155,10 @@ const fn opcao(rotulo: &'static str, opcoes: &'static [&'static str]) -> Campo {
 }
 
 impl Tipo {
-    pub const TODOS: [Tipo; 30] = [
+    pub const TODOS: [Tipo; 31] = [
         Tipo::Descritiva,
         Tipo::Normalidade,
+        Tipo::Johnson,
         Tipo::TUma,
         Tipo::TDuas,
         Tipo::TPareado,
@@ -214,6 +216,7 @@ impl Tipo {
             Tipo::Dispersao => tx("analise-grafico_de_dispersao"),
             Tipo::Equivalencia => tx("analise-equivalencia_tost"),
             Tipo::Tolerancia => tx("analise-tolerancia-intervalo_de_tolerancia"),
+            Tipo::Johnson => tx("analise-johnson-transformacao_de_johnson"),
             Tipo::Cenarios => tx("analise-comparar_cenarios"),
             Tipo::Precisao => tx("analise-precisao_e_replicacoes_necessarias"),
             Tipo::AjusteDistribuicao => tx("analise-ajuste_de_distribuicao"),
@@ -233,7 +236,8 @@ impl Tipo {
             | Tipo::DuasProporcoes
             | Tipo::Variancias
             | Tipo::Equivalencia
-            | Tipo::Tolerancia => Grupo::Basica,
+            | Tipo::Tolerancia
+            | Tipo::Johnson => Grupo::Basica,
             Tipo::Anova | Tipo::AnovaDois => Grupo::Anova,
             Tipo::MannWhitney
             | Tipo::Wilcoxon
@@ -254,7 +258,7 @@ impl Tipo {
     pub fn campos(self) -> Vec<Campo> {
         match self {
             Tipo::Descritiva => vec![colunas(tx("analise-variaveis"), 1)],
-            Tipo::Normalidade | Tipo::Histograma | Tipo::ProbNormal => {
+            Tipo::Normalidade | Tipo::Johnson | Tipo::Histograma | Tipo::ProbNormal => {
                 vec![coluna(tx("analise-variavel"))]
             }
             Tipo::TUma => vec![
@@ -805,7 +809,7 @@ pub(crate) fn histograma(titulo: &str, xs: &[f64]) -> Option<Grafico> {
     })
 }
 
-fn prob_normal(titulo: &str, xs: &[f64]) -> Option<Grafico> {
+pub(crate) fn prob_normal(titulo: &str, xs: &[f64]) -> Option<Grafico> {
     let pp = descriptive::normal_probability_plot(xs, PlottingPosition::default())?;
     Some(Grafico::ProbNormal {
         titulo: titulo.to_string(),
@@ -1241,6 +1245,7 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         }
         Tipo::Equivalencia => crate::analise_simulacao::equivalencia(pedido, p)?,
         Tipo::Tolerancia => crate::tolerancia::tolerancia(pedido, p)?,
+        Tipo::Johnson => crate::johnson::johnson(pedido, p)?,
         Tipo::Cenarios => crate::analise_simulacao::cenarios(pedido, p)?,
         Tipo::Precisao => crate::analise_simulacao::precisao(pedido, p)?,
         Tipo::AjusteDistribuicao => crate::analise_simulacao::ajuste(pedido, p)?,

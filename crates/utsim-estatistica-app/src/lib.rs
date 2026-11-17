@@ -24,6 +24,7 @@ pub mod doe;
 pub mod exportar;
 pub mod grade;
 pub mod importar;
+pub mod johnson;
 pub mod modelo;
 pub mod planilha;
 pub mod projeto;

@@ -37,7 +37,7 @@ Levantamento feito no código em 2026-11-09.
 - Não há leitor de xlsx.
 - DOE: feito na E3 (es-0.4.3): planos, superfície, desejabilidade, unidades do processo, a rodada no simulador, o melhor ponto gravado no modelo e o pedido `planejar_experimento`.
 - Regressão só linear múltipla: faltam GLM com fatores aleatórios e aninhados, stepwise, logística.
-- Falta a transformação de Johnson (os intervalos de tolerância entraram na es-0.6.0).
+- Intervalos de tolerância (es-0.6.0) e transformação de Johnson (es-0.7.0) feitos.
 - Confiabilidade: Weibull existe sem censura; faltam censura, Kaplan-Meier, B10 e gráficos de probabilidade com censura.
 - Faltam assistente guiado com boletim, séries temporais, bootstrap e equivalência (TOST).
 - `utsim-troca` existe (pedido, resposta, hashes, argumentos). O Estatística já abre a ferramenta no Qualidade pelos argumentos diretos; o Qualidade já lê `--utsim-pedido` e grava a resposta, e o Estatística atende `planejar_experimento`; falta atender `analisar` e `ajustar_distribuicao`.
@@ -79,7 +79,7 @@ Situação: **sim** (pronto numa crate), **parcial**, **não**. Prioridade: P1 e
 | DOE | Rodar o plano no simulador | sim (DOE > Rodar o plano no modelo, es-0.4.2) | `utsim-model::experiment` | P2 | E3 |
 | Qualidade | Cartas, capacidade, MSA | sim | `utsim-quality` | P1 (atalho) | E1 abre no Qualidade |
 | Qualidade | Amostragem de aceitação, DPMO | sim | `utsim-qualidade-core` | P2 (atalho) | E2 abre no Qualidade |
-| Qualidade | Transformação de Johnson | não | `utsim-quality` | P2 | E4 |
+| Qualidade | Transformação de Johnson | sim (es-0.7.0) | `utsim-quality` | P2 | E4 |
 | Distribuições | Ajuste e aderência, `Dist` em RON | sim | `utsim-fit` | P2 | E2 |
 | Confiabilidade | Weibull e outras com censura, Kaplan-Meier, B10 | parcial (Weibull sem censura) | `utsim-fit::confiabilidade` (módulo novo) | P2 | E5 |
 | Assistente | Escolha guiada da análise e boletim | não | `utsim-estatistica-app` | P2 | E6 |
@@ -227,4 +227,6 @@ Fica para depois: o ponto estacionário como proposta (só dentro da região), c
 
 - es-0.6.0: intervalos de tolerância em `utsim_stats::tolerance` (normal com fatores exatos de dois lados e de um lado, não paramétrico por estatísticas de ordem, com a confiança atingida e o tamanho mínimo) e a análise "Intervalo de tolerância" no menu Estatística básica (`tolerancia.rs`, `tests/tolerancia.rs`).
 
-Fica para depois, ainda na E4: a transformação de Johnson, GLM com fatores aleatórios e aninhados, stepwise, logística binária e as receitas movidas para `utsim-analises`.
+- es-0.7.0: transformação de Johnson em `utsim_quality::johnson` (SU, SB e SL pelos quantis de Chou, Polansky e Mason, escolha pelo Anderson-Darling, inversa) e a análise "Transformação de Johnson" no menu Estatística básica (`johnson.rs`, `tests/johnson.rs`).
+
+Fica para depois, ainda na E4: a capacidade com Johnson no UTSim Qualidade (a crate já tem a conta), GLM com fatores aleatórios e aninhados, stepwise, logística binária e as receitas movidas para `utsim-analises`.
