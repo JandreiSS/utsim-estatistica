@@ -36,7 +36,7 @@ Levantamento feito no código em 2026-11-09.
 - Não há planilha editável com colunas tipadas nem as operações de dados (empilhar, desempilhar, codificar, subconjunto, calculadora).
 - Não há leitor de xlsx.
 - DOE: feito na E3 (es-0.4.3): planos, superfície, desejabilidade, unidades do processo, a rodada no simulador, o melhor ponto gravado no modelo e o pedido `planejar_experimento`.
-- Regressão só linear múltipla: faltam GLM com fatores aleatórios e aninhados, stepwise, logística.
+- Regressão linear múltipla e logística binária (es-0.8.0): faltam GLM com fatores aleatórios e aninhados e stepwise.
 - Intervalos de tolerância (es-0.6.0) e transformação de Johnson (es-0.7.0) feitos.
 - Confiabilidade: Weibull existe sem censura; faltam censura, Kaplan-Meier, B10 e gráficos de probabilidade com censura.
 - Faltam assistente guiado com boletim, séries temporais, bootstrap e equivalência (TOST).
@@ -70,7 +70,8 @@ Situação: **sim** (pronto numa crate), **parcial**, **não**. Prioridade: P1 e
 | Não paramétrica | Mann-Whitney, Wilcoxon, Kruskal-Wallis, Mood, Friedman | sim | `utsim-stats` | P1 | E1 |
 | Tabelas | Qui-quadrado de independência e de aderência | sim | `utsim-stats::hypothesis` | P1 | E1 |
 | Regressão | Linear múltipla com VIF e resíduos | sim | `utsim-stats::regression` | P1 | E1 |
-| Regressão | Stepwise, logística binária | não | `utsim-stats` | P2 | E4 |
+| Regressão | Logística binária | sim (es-0.8.0) | `utsim-stats` | P2 | E4 |
+| Regressão | Stepwise | não | `utsim-stats` | P2 | E4 |
 | Poder | Poder e tamanho de amostra (média, duas médias, duas proporções) | sim | `utsim-stats::power` | P1 | E1 |
 | Gráficos | Histograma, boxplot, probabilidade normal, dispersão | sim (dados) | `utsim-stats::descriptive` | P1 | E1 |
 | Gráficos | Matriz de dispersão, intervalo, sequência, efeitos principais e interação | parcial | `utsim-stats` | P2 | E2 a E3 |
@@ -229,4 +230,6 @@ Fica para depois: o ponto estacionário como proposta (só dentro da região), c
 
 - es-0.7.0: transformação de Johnson em `utsim_quality::johnson` (SU, SB e SL pelos quantis de Chou, Polansky e Mason, escolha pelo Anderson-Darling, inversa) e a análise "Transformação de Johnson" no menu Estatística básica (`johnson.rs`, `tests/johnson.rs`).
 
-Fica para depois, ainda na E4: a capacidade com Johnson no UTSim Qualidade (a crate já tem a conta), GLM com fatores aleatórios e aninhados, stepwise, logística binária e as receitas movidas para `utsim-analises`.
+- es-0.8.0: regressão logística binária em `utsim_stats::logistic` (Newton-Raphson em preditores padronizados, Wald, razão de chances, teste G, McFadden, AIC, Hosmer-Lemeshow, recusa da separação) e a análise "Regressão logística binária" no menu Regressão (`logistica.rs`, `tests/logistica.rs`), com preditores de texto como indicadores. Junto, "Gravar na planilha" (`Resultado::colunas`): Johnson e logística gravam os valores transformados e as probabilidades como colunas novas.
+
+Fica para depois, ainda na E4: a capacidade com Johnson no UTSim Qualidade (a crate já tem a conta), GLM com fatores aleatórios e aninhados, stepwise e as receitas movidas para `utsim-analises`. Os resíduos e ajustados da regressão linear também podem ganhar o "Gravar na planilha".

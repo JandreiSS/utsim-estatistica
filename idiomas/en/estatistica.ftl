@@ -894,3 +894,47 @@ analise-johnson-valores_transformados = Transformed values ({ $familia })
 analise-johnson-transformado = transformed
 analise-johnson-antes_de = Before: { $nome }
 analise-johnson-depois_de = After: { $nome } transformed
+
+# Regressão logística binária (E4)
+analise-logistica-regressao_logistica = Binary logistic regression
+analise-logistica-resposta_binaria = Response (two values)
+analise-logistica-corte = Classification cutoff
+analise-logistica-preditor_sem_variacao = Predictor { $nome } has a single value.
+analise-logistica-corte_entre_0_e_1 = The classification cutoff must be between 0 and 1.
+analise-logistica-resposta_com_dois_valores = Response { $nome } must have exactly two different values (it has { $quantos }).
+analise-logistica-separacao = Separation: the predictors (almost) completely separate events from non-events, and the logistic model has no finite estimate. Remove the separating predictor or collect more data.
+analise-logistica-eventos = events
+analise-logistica-deviance = deviance
+analise-logistica-deviance_nula = null deviance
+analise-logistica-p_do_modelo = model p (G)
+analise-logistica-r2_mcfadden = McFadden R²
+analise-logistica-hosmer_lemeshow = Hosmer-Lemeshow
+analise-logistica-p_hosmer_lemeshow = Hosmer-Lemeshow p
+analise-logistica-acerto = % correctly classified
+analise-logistica-coeficientes = Coefficients
+analise-logistica-termo = term
+analise-logistica-coeficiente = coefficient
+analise-logistica-ep = SE
+analise-logistica-razao_de_chances = odds ratio
+analise-logistica-ic95 = 95% CI
+analise-logistica-intervalo = { $lo } to { $hi }
+analise-logistica-constante = constant
+analise-logistica-observado = observed { $valor }
+analise-logistica-previsto = predicted { $valor }
+analise-logistica-classificacao = Classification with cutoff { $corte }
+analise-logistica-probabilidade_ajustada = Fitted probability of { $evento }
+analise-logistica-p_evento = P({ $evento })
+analise-logistica-conclusao = Logistic of { $resposta } = { $evento }: the model has p = { $p } in the G test and classifies { $acerto }% of the rows correctly.
+analise-logistica-referencia = Text predictor { $nome } entered with { $nivel } as reference: each odds ratio compares a level with it.
+analise-logistica-linhas_fora = { $n } row(s) were left out for a missing predictor.
+analise-logistica-poucos_eventos = Only { $menor } cases in the smaller class for { $termos } term(s): at least 10 per term is usual, and the estimates may be unstable.
+analise-logistica-ajuste_ruim = Hosmer-Lemeshow rejects the fit (p = { $p }): the logistic curve does not follow the data well.
+
+# Gravar colunas do resultado na planilha
+analise-johnson-coluna = { $nome } Johnson
+analise-logistica-coluna = P({ $evento })
+app-planilha_mudou_desde_a_analise = The sheet changed since the analysis: run the analysis again to write the columns.
+app-colunas_gravadas = Columns written to the sheet: { $nomes }.
+ui-resultado-gravar_na_planilha = Write to the sheet
+ui-resultado-colunas_novas = New columns: { $nomes }
+ui-resultado-gravar_as_colunas = Write the columns

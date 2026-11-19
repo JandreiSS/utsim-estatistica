@@ -896,3 +896,47 @@ analise-johnson-valores_transformados = Valori trasformati ({ $familia })
 analise-johnson-transformado = trasformato
 analise-johnson-antes_de = Prima: { $nome }
 analise-johnson-depois_de = Dopo: { $nome } trasformata
+
+# Regressão logística binária (E4)
+analise-logistica-regressao_logistica = Regressione logistica binaria
+analise-logistica-resposta_binaria = Risposta (due valori)
+analise-logistica-corte = Soglia di classificazione
+analise-logistica-preditor_sem_variacao = Il predittore { $nome } ha un solo valore.
+analise-logistica-corte_entre_0_e_1 = La soglia di classificazione deve essere tra 0 e 1.
+analise-logistica-resposta_com_dois_valores = La risposta { $nome } deve avere esattamente due valori diversi (ne ha { $quantos }).
+analise-logistica-separacao = Separazione: i predittori separano (quasi) del tutto gli eventi dai non eventi, e la logistica non ha una stima finita. Tolga il predittore che separa o raccolga più dati.
+analise-logistica-eventos = eventi
+analise-logistica-deviance = devianza
+analise-logistica-deviance_nula = devianza nulla
+analise-logistica-p_do_modelo = p del modello (G)
+analise-logistica-r2_mcfadden = R² di McFadden
+analise-logistica-hosmer_lemeshow = Hosmer-Lemeshow
+analise-logistica-p_hosmer_lemeshow = p di Hosmer-Lemeshow
+analise-logistica-acerto = % classificati bene
+analise-logistica-coeficientes = Coefficienti
+analise-logistica-termo = termine
+analise-logistica-coeficiente = coefficiente
+analise-logistica-ep = ES
+analise-logistica-razao_de_chances = rapporto di quote
+analise-logistica-ic95 = IC 95 %
+analise-logistica-intervalo = da { $lo } a { $hi }
+analise-logistica-constante = costante
+analise-logistica-observado = osservato { $valor }
+analise-logistica-previsto = previsto { $valor }
+analise-logistica-classificacao = Classificazione con soglia { $corte }
+analise-logistica-probabilidade_ajustada = Probabilità stimata di { $evento }
+analise-logistica-p_evento = P({ $evento })
+analise-logistica-conclusao = Logistica di { $resposta } = { $evento }: il modello ha p = { $p } nel test G e classifica bene il { $acerto } % delle righe.
+analise-logistica-referencia = Il predittore di testo { $nome } è entrato con { $nivel } come riferimento: ogni rapporto di quote confronta un livello con esso.
+analise-logistica-linhas_fora = { $n } riga/righe lasciate fuori per un predittore mancante.
+analise-logistica-poucos_eventos = Solo { $menor } casi nella classe minore per { $termos } termine/i: di solito se ne vogliono almeno 10 per termine, e le stime possono essere instabili.
+analise-logistica-ajuste_ruim = Hosmer-Lemeshow rifiuta l’adattamento (p = { $p }): la curva logistica non segue bene i dati.
+
+# Gravar colunas do resultado na planilha
+analise-johnson-coluna = { $nome } Johnson
+analise-logistica-coluna = P({ $evento })
+app-planilha_mudou_desde_a_analise = Il foglio è cambiato dopo l’analisi: rifaccia l’analisi per scrivere le colonne.
+app-colunas_gravadas = Colonne scritte nel foglio: { $nomes }.
+ui-resultado-gravar_na_planilha = Scrivi nel foglio
+ui-resultado-colunas_novas = Colonne nuove: { $nomes }
+ui-resultado-gravar_as_colunas = Scrivi le colonne

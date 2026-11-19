@@ -727,6 +727,58 @@ impl App {
         }
     }
 
+    /// Grava na planilha as colunas que o resultado mostrado oferece (um passo de desfazer).
+    /// Só vale para a planilha de onde a análise saiu, sem mudanças desde então: as colunas
+    /// estão alinhadas às linhas dela.
+    pub fn gravar_colunas(&mut self) -> bool {
+        let Some(a) = self.atual.as_ref() else {
+            return false;
+        };
+        if a.resultado.colunas.is_empty() {
+            return false;
+        }
+        // A análise rodou sobre a planilha aparada (sem as linhas vazias do fim), que tem os
+        // mesmos índices de linha.
+        let mut aparada = self.planilha.clone();
+        aparada.aparar();
+        if a.registro.planilha_hash != aparada.hash()
+            || a.resultado
+                .colunas
+                .iter()
+                .any(|c| c.valores.len() != aparada.linhas())
+        {
+            self.sessao.falhar(tx("app-planilha_mudou_desde_a_analise"));
+            return false;
+        }
+        let antes = self.planilha.colunas.clone();
+        let mut nomes = Vec::new();
+        for c in &a.resultado.colunas {
+            let cel = c
+                .valores
+                .iter()
+                .map(|v| v.map(|x| format!("{x}")).unwrap_or_default())
+                .collect();
+            let i = self.planilha.acrescentar(crate::planilha::Coluna::nova(
+                &c.nome,
+                crate::planilha::Tipo::Numero,
+                cel,
+            ));
+            nomes.push(self.planilha.colunas[i].nome.clone());
+        }
+        self.grade.registrar(antes);
+        self.alterada = true;
+        // A planilha mudou: o resultado continua o mesmo, mas não grava de novo.
+        if let Some(a) = self.atual.as_mut() {
+            a.resultado.colunas.clear();
+        }
+        self.sessao.avisar(fx(
+            "app-colunas_gravadas",
+            &[("nomes", vx(&nomes.join(", ")))],
+        ));
+        self.tela = Tela::Planilha;
+        true
+    }
+
     pub fn desfazer_modelo(&mut self) -> bool {
         let ok = self.modelo.as_mut().is_some_and(ModeloAberto::desfazer);
         // O melhor ponto desfeito não está mais no modelo; aplicado de novo, volta.

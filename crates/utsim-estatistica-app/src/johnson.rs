@@ -6,7 +6,7 @@ use crate::texto::{fx, tx, vx};
 use utsim_quality::johnson::{Family, johnson_fit};
 use utsim_quality::normality::anderson_darling;
 
-use crate::analise::{Pedido, Resultado, Tabela, p_texto, prob_normal};
+use crate::analise::{NovaColuna, Pedido, Resultado, Tabela, p_texto, prob_normal};
 use crate::planilha::{Planilha, fmt};
 
 /// Linhas da tabela de valores transformados, no máximo.
@@ -20,7 +20,13 @@ pub(crate) fn johnson(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         )
         .ok_or(tx("analise-simulacao-a_coluna_nao_existe_mais"))?;
     let nome = p.colunas[i].nome.clone();
-    let xs: Vec<f64> = p.valores(i).into_iter().filter(|x| x.is_finite()).collect();
+    let nums = p.numeros(i);
+    let xs: Vec<f64> = nums
+        .iter()
+        .flatten()
+        .copied()
+        .filter(|x| x.is_finite())
+        .collect();
     if xs.len() < 8 {
         return Err(tx("analise-johnson-ao_menos_8").into());
     }
@@ -79,6 +85,13 @@ pub(crate) fn johnson(pe: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         ),
         cabecalho: vec![nome.clone(), tx("analise-johnson-transformado").into()],
         linhas,
+    });
+    r.colunas.push(NovaColuna {
+        nome: fx("analise-johnson-coluna", &[("nome", vx(&nome))]),
+        valores: nums
+            .iter()
+            .map(|v| v.filter(|x| x.is_finite()).and_then(|x| f.transform(x)))
+            .collect(),
     });
     for (titulo, v) in [
         (fx("analise-johnson-antes_de", &[("nome", vx(&nome))]), &xs),
