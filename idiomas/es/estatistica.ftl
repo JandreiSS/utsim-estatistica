@@ -953,3 +953,16 @@ app-analise_renomeada = Análisis renombrado: { $titulo }.
 ui-resultado-renomear = Renombrar
 ui-resultado-renomear_dica = Dar otro nombre al análisis (o doble clic en el nombre). Enter graba, Esc cancela.
 ui-resultado-planilha_apagada = La planilla de este análisis fue borrada: no se puede ejecutar de nuevo.
+
+# Começar sem pasta, salvar depois
+app-estudo_sem_nome = Estudio sin nombre
+app-de_um_nome_ao_estudo = Dé un nombre al estudio.
+app-pasta_ocupada = La carpeta { $pasta } ya tiene archivos: elija otro nombre u otra carpeta.
+app-nao_salvou = No se pudo guardar en { $pasta }: { $e }
+app-salvo_em = Guardado en { $pasta }.
+app-nome_do_estudo = Nombre del estudio
+app-pasta_do_estudo = Carpeta
+app-sera_criada = Se creará la carpeta { $pasta }.
+app-novo_estudo = Nuevo estudio
+app-salvar_ctrl_s = Guardar  (Ctrl+S)
+app-salvar_como_ctrl_shift_s = Guardar como…  (Ctrl+Shift+S)

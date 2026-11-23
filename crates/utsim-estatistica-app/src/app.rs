@@ -162,6 +162,11 @@ pub struct App {
     pub apagar_pendente: Option<String>,
     /// A análise do histórico sendo renomeada (id e o nome digitado).
     pub renomeando: Option<(String, String)>,
+    /// O estudo como documento: o rascunho, a guarda do "não salvo", a chave do salvamento
+    /// automático e a janela de salvar ([`crate::documento`]).
+    pub doc: crate::documento::Documento,
+    /// O salvar que a pergunta do "não salvo" esperava terminou: fechar a janela.
+    pub(crate) fechar_janela: bool,
 }
 
 /// O arquivo de configuração do app (`.../UTSim/estatistica.json`).
@@ -173,7 +178,7 @@ impl App {
     pub fn new(config: Option<PathBuf>) -> App {
         let sessao = Sessao::nova(config);
         sessao.usar_idioma_guardado();
-        App {
+        let mut app = App {
             sessao,
             tela: Tela::Unidade,
             inicial: TelaInicial::default(),
@@ -197,7 +202,13 @@ impl App {
             historico_lido: None,
             apagar_pendente: None,
             renomeando: None,
-        }
+            doc: Default::default(),
+            fechar_janela: false,
+        };
+        // O app abre num estudo em branco: dá para colar, importar e analisar, e salvar
+        // depois.
+        app.comecar_rascunho();
+        app
     }
 
     pub(crate) fn autor(&self) -> String {
@@ -420,7 +431,8 @@ impl App {
 
     /// Sem unidade aberta, abre a última usada, se ela ainda existe.
     pub(crate) fn abrir_ultima_unidade(&mut self) {
-        if self.sessao.unidade.is_some() {
+        // Um rascunho em branco dá lugar à última unidade; um com trabalho fica.
+        if self.sessao.unidade.is_some() && !(self.em_rascunho() && !self.nao_salvo()) {
             return;
         }
         let (ultima, autor) = (
@@ -428,8 +440,17 @@ impl App {
             self.sessao.config.autor.clone(),
         );
         if !ultima.trim().is_empty() && Path::new(&ultima).is_dir() {
-            self.sessao.abrir(Path::new(&ultima), &autor);
-            self.recarregar_lista();
+            let rascunho = self.sessao.unidade.take();
+            if self.sessao.abrir(Path::new(&ultima), &autor) {
+                // O rascunho em branco não serve mais.
+                drop(rascunho);
+                if let Some(r) = self.doc.rascunho.take() {
+                    let _ = std::fs::remove_dir_all(r);
+                }
+                self.depois_de_abrir();
+            } else {
+                self.sessao.unidade = rascunho;
+            }
         }
     }
 
@@ -1177,9 +1198,19 @@ impl App {
         let aberta = self.sessao.unidade.is_some();
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button(tx("app-arquivo"), |ui| {
+                if ui.button(tx("app-novo_estudo")).clicked() {
+                    self.pedir_documento(crate::documento::Depois::Novo);
+                }
                 if ui.button(tx("app-inicio_unidade")).clicked() {
                     self.tela = Tela::Unidade;
                 }
+                if ui.button(tx("app-salvar_ctrl_s")).clicked() {
+                    self.salvar();
+                }
+                if ui.button(tx("app-salvar_como_ctrl_shift_s")).clicked() {
+                    self.salvar_como();
+                }
+                ui.separator();
                 ui.add_enabled_ui(aberta, |ui| {
                     if ui.button(tx("app-nova_planilha")).clicked() {
                         self.dialogo = Some(Dialogo::NovaPlanilha {
@@ -1466,6 +1497,7 @@ impl App {
         if let Some(m) = self.modelo.as_mut() {
             m.renovar_se_preciso(agora);
         }
+        egui::Panel::top("documento").show(ui, |ui| self.barra_documento(ui));
         egui::Panel::left("navegacao")
             .default_size(utsim_ui_tema::navegacao::LARGURA)
             .resizable(false)
@@ -1481,6 +1513,7 @@ impl App {
             Tela::Modelo => crate::ui_modelo::modelo(self, ui),
         });
         crate::ui_dialogos::dialogos(self, &ctx);
+        self.quadro_documento(&ctx);
     }
 }
 
@@ -1534,6 +1567,9 @@ impl App {
             let mut pedir = None;
             let mut apagar = None;
             let mut cancelar = false;
+            // O rascunho sai da sessão enquanto a tela inicial desenha: ela mostra abrir,
+            // criar e as recentes, e o que abrir ali passa pela guarda.
+            let guardado = self.antes_do_inicio();
             let s = self
                 .inicial
                 .ui_com(ui, &mut self.sessao, &marca_do_app(), &extras, |ui| {
@@ -1598,6 +1634,7 @@ impl App {
                         });
                     }
                 });
+            self.depois_do_inicio(guardado);
             if let Some(id) = abrir {
                 self.pedir_abrir(&id);
             }
@@ -1683,6 +1720,7 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.sair_documento();
         if let Some(Err(e)) = self.responder_pedido() {
             eprintln!("resposta do pedido: {e}");
         }

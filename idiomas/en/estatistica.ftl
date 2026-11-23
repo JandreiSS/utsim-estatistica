@@ -953,3 +953,16 @@ app-analise_renomeada = Analysis renamed: { $titulo }.
 ui-resultado-renomear = Rename
 ui-resultado-renomear_dica = Give the analysis another name (or double-click the name). Enter saves, Esc cancels.
 ui-resultado-planilha_apagada = The sheet of this analysis was deleted: it cannot be run again.
+
+# Começar sem pasta, salvar depois
+app-estudo_sem_nome = Untitled study
+app-de_um_nome_ao_estudo = Give the study a name.
+app-pasta_ocupada = The folder { $pasta } already has files: choose another name or folder.
+app-nao_salvou = Could not save to { $pasta }: { $e }
+app-salvo_em = Saved to { $pasta }.
+app-nome_do_estudo = Study name
+app-pasta_do_estudo = Folder
+app-sera_criada = The folder { $pasta } will be created.
+app-novo_estudo = New study
+app-salvar_ctrl_s = Save  (Ctrl+S)
+app-salvar_como_ctrl_shift_s = Save as…  (Ctrl+Shift+S)

@@ -955,3 +955,16 @@ app-analise_renomeada = Analyse renommée : { $titulo }.
 ui-resultado-renomear = Renommer
 ui-resultado-renomear_dica = Donner un autre nom à l’analyse (ou double-clic sur le nom). Entrée enregistre, Échap annule.
 ui-resultado-planilha_apagada = La feuille de cette analyse a été supprimée : elle ne peut plus être relancée.
+
+# Começar sem pasta, salvar depois
+app-estudo_sem_nome = Étude sans nom
+app-de_um_nome_ao_estudo = Donnez un nom à l’étude.
+app-pasta_ocupada = Le dossier { $pasta } contient déjà des fichiers : choisissez un autre nom ou un autre dossier.
+app-nao_salvou = Impossible d’enregistrer dans { $pasta } : { $e }
+app-salvo_em = Enregistré dans { $pasta }.
+app-nome_do_estudo = Nom de l’étude
+app-pasta_do_estudo = Dossier
+app-sera_criada = Le dossier { $pasta } sera créé.
+app-novo_estudo = Nouvelle étude
+app-salvar_ctrl_s = Enregistrer  (Ctrl+S)
+app-salvar_como_ctrl_shift_s = Enregistrer sous…  (Ctrl+Maj+S)

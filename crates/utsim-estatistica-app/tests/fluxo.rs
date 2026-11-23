@@ -449,11 +449,12 @@ fn utsim_abrir_carrega_o_arquivo_numa_planilha_nova() {
     let dir = tempfile::tempdir().unwrap();
     let c = dir.path().join("dados.csv");
     std::fs::write(&c, CSV).unwrap();
-    // Sem unidade nenhuma: abre a planilha sem gravar.
+    // Sem unidade nenhuma: a planilha entra no estudo em branco (o rascunho), para salvar
+    // depois.
     let mut app = App::new(Some(dir.path().join("cfg.json")));
     assert!(app.abrir_externo(&c), "{}", app.sessao.mensagem);
     assert_eq!(app.tela, Tela::Planilha);
-    assert!(app.alterada && app.sessao.unidade.is_none());
+    assert!(app.em_rascunho() && app.nao_salvo());
     assert_eq!(app.planilha.indice("tempo"), Some(4));
     // Com uma unidade usada antes: abre a última unidade e grava a planilha nela.
     let mut a = unidade(dir.path());

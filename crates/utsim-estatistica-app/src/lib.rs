@@ -20,6 +20,7 @@ pub mod analise_simulacao;
 pub mod app;
 pub mod atender;
 pub mod calculadora;
+pub mod documento;
 pub mod doe;
 pub mod exportar;
 pub mod grade;
