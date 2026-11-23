@@ -6,7 +6,7 @@ Documentos relacionados, que este plano não repete:
 
 - `docs/plano_integracao_familia.md`, regras I1 a I7 da família (pedido e resposta entre apps, dado do nó em mão dupla, trava de um escritor);
 - `docs/plano_qualidade_e_seguranca.md`, o UTSim Qualidade, dono das telas de carta, capacidade, MSA, Pareto, FMEA, 8D e amostragem;
-- `docs/plano_lean_seis_sigma.md`, o UTSim Seis Sigma e as receitas de análise (`utsim-lss-core/analises.rs`);
+- `docs/plano_lean_seis_sigma.md`, o UTSim LSS e as receitas de análise (`utsim-lss-core/analises.rs`);
 - `docs/plano_analises_e_dinamica.md`, a análise das saídas da simulação (`utsim-stats`).
 
 ---
@@ -98,7 +98,7 @@ Situação: **sim** (pronto numa crate), **parcial**, **não**. Prioridade: P1 e
 | Carta de controle, capacidade, MSA (Gage R&R, tipo 1, viés, linearidade, atributos) | UTSim Qualidade | O menu Qualidade mostra os itens e abre no Qualidade por pedido (`abrir_ferramenta`, ferramenta `carta`, `capacidade` ou `msa`), mandando a coluna escolhida. Até existir `utsim-troca`, o item explica e abre o UTSim Qualidade se ele estiver instalado. Sem tela duplicada. |
 | Pareto, FMEA, 8D, amostragem, Ishikawa | UTSim Qualidade | Não aparecem como análise. Pareto pode ser pedido ao Qualidade a partir de uma coluna de categorias (E2). |
 | Testes, ANOVA, regressão, correlação, poder, não paramétricos, DOE, confiabilidade, séries | UTSim Estatística | Telas e relatórios próprios. |
-| Receitas do DMAIC (projeto `.lss`, tollgates, entregáveis) | UTSim Seis Sigma | O Seis Sigma mantém as receitas e as telas dele até o Estatística cobrir cada uma (decisão 4). Depois o botão do Seis Sigma abre a análise no Estatística por pedido `analisar` e grava a resposta como entregável do projeto. |
+| Receitas do DMAIC (projeto `.lss`, tollgates, entregáveis) | UTSim LSS | O Seis Sigma mantém as receitas e as telas dele até o Estatística cobrir cada uma (decisão 4). Depois o botão do Seis Sigma abre a análise no Estatística por pedido `analisar` e grava a resposta como entregável do projeto. |
 
 **Receitas comuns.** O MVP usa `utsim_lss_core::analises::run`, que já é puro (receita e tabela de texto entram, resultado sai), dependendo da crate como o UTSim Qualidade já faz. Não foi preciso mover nada na E1. A mudança fica para a E4: as receitas e o `Outcome` saem de `utsim-lss-core` para uma crate comum (`utsim-analises`), reexportadas no mesmo caminho em `utsim_lss_core::analises`, sem mudar o formato gravado no diário do Seis Sigma (`funcao` e campos iguais). Assim o Estatística deixa de puxar o domínio do Seis Sigma.
 
