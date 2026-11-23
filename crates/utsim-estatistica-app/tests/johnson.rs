@@ -37,6 +37,11 @@ fn dados_assimetricos_ficam_normais() {
     assert!(r.valor("γ").is_some() && r.valor("η").is_some() && r.valor("ε").is_some());
     assert_eq!(r.tabelas[0].linhas.len(), n);
     assert_eq!(r.graficos.len(), 2);
+    // Os valores transformados podem ir para a planilha, um por linha.
+    assert_eq!(r.colunas.len(), 1);
+    assert_eq!(r.colunas[0].valores.len(), n);
+    assert!(r.colunas[0].valores.iter().all(Option::is_some));
+    assert!(r.colunas[0].nome.contains("tempo"));
     assert!(!r.conclusao.is_empty());
 }
 

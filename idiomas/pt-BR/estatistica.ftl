@@ -907,3 +907,47 @@ ui-dialogos-gravar_e_abrir = Gravar e abrir
 ui-dialogos-abrir_sem_gravar = Abrir sem gravar
 ui-dialogos-cancelar = Cancelar
 ui-resultado-tirar_aviso = Tira a análise do histórico e do relatório consolidado.
+
+# Regressão logística binária (E4)
+analise-logistica-regressao_logistica = Regressão logística binária
+analise-logistica-resposta_binaria = Resposta (dois valores)
+analise-logistica-corte = Corte de classificação
+analise-logistica-preditor_sem_variacao = O preditor { $nome } tem um valor só.
+analise-logistica-corte_entre_0_e_1 = O corte de classificação precisa estar entre 0 e 1.
+analise-logistica-resposta_com_dois_valores = A resposta { $nome } precisa ter exatamente dois valores diferentes (tem { $quantos }).
+analise-logistica-separacao = Separação: os preditores separam (quase) por completo os eventos dos não eventos, e a logística não tem estimativa finita. Tire o preditor que separa ou junte mais dados.
+analise-logistica-eventos = eventos
+analise-logistica-deviance = deviance
+analise-logistica-deviance_nula = deviance nula
+analise-logistica-p_do_modelo = p do modelo (G)
+analise-logistica-r2_mcfadden = R² de McFadden
+analise-logistica-hosmer_lemeshow = Hosmer-Lemeshow
+analise-logistica-p_hosmer_lemeshow = p de Hosmer-Lemeshow
+analise-logistica-acerto = % classificados certo
+analise-logistica-coeficientes = Coeficientes
+analise-logistica-termo = termo
+analise-logistica-coeficiente = coeficiente
+analise-logistica-ep = EP
+analise-logistica-razao_de_chances = razão de chances
+analise-logistica-ic95 = IC 95 %
+analise-logistica-intervalo = { $lo } a { $hi }
+analise-logistica-constante = constante
+analise-logistica-observado = observado { $valor }
+analise-logistica-previsto = previsto { $valor }
+analise-logistica-classificacao = Classificação com corte { $corte }
+analise-logistica-probabilidade_ajustada = Probabilidade ajustada de { $evento }
+analise-logistica-p_evento = P({ $evento })
+analise-logistica-conclusao = Logística de { $resposta } = { $evento }: o modelo tem p = { $p } no teste G e classifica certo { $acerto } % das linhas.
+analise-logistica-referencia = O preditor de texto { $nome } entrou com { $nivel } como referência: cada razão de chances compara um nível com ele.
+analise-logistica-linhas_fora = { $n } linha(s) ficaram fora por falta de algum preditor.
+analise-logistica-poucos_eventos = Só { $menor } casos na classe menor para { $termos } termo(s): o usual é ter ao menos 10 por termo, e as estimativas podem ser instáveis.
+analise-logistica-ajuste_ruim = O Hosmer-Lemeshow rejeita o ajuste (p = { $p }): a curva logística não acompanha bem os dados.
+
+# Gravar colunas do resultado na planilha
+analise-johnson-coluna = { $nome } Johnson
+analise-logistica-coluna = P({ $evento })
+app-planilha_mudou_desde_a_analise = A planilha mudou desde a análise: rode a análise de novo para gravar as colunas.
+app-colunas_gravadas = Colunas gravadas na planilha: { $nomes }.
+ui-resultado-gravar_na_planilha = Gravar na planilha
+ui-resultado-colunas_novas = Colunas novas: { $nomes }
+ui-resultado-gravar_as_colunas = Gravar as colunas

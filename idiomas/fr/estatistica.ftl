@@ -905,3 +905,47 @@ ui-dialogos-gravar_e_abrir = Enregistrer et ouvrir
 ui-dialogos-abrir_sem_gravar = Ouvrir sans enregistrer
 ui-dialogos-cancelar = Annuler
 ui-resultado-tirar_aviso = Retire l’analyse de l’historique et du rapport consolidé.
+
+# Regressão logística binária (E4)
+analise-logistica-regressao_logistica = Régression logistique binaire
+analise-logistica-resposta_binaria = Réponse (deux valeurs)
+analise-logistica-corte = Seuil de classement
+analise-logistica-preditor_sem_variacao = Le prédicteur { $nome } n’a qu’une seule valeur.
+analise-logistica-corte_entre_0_e_1 = Le seuil de classement doit être entre 0 et 1.
+analise-logistica-resposta_com_dois_valores = La réponse { $nome } doit avoir exactement deux valeurs différentes (elle en a { $quantos }).
+analise-logistica-separacao = Séparation : les prédicteurs séparent (presque) complètement les événements des non-événements, et la logistique n’a pas d’estimation finie. Retirez le prédicteur qui sépare ou réunissez plus de données.
+analise-logistica-eventos = événements
+analise-logistica-deviance = déviance
+analise-logistica-deviance_nula = déviance nulle
+analise-logistica-p_do_modelo = p du modèle (G)
+analise-logistica-r2_mcfadden = R² de McFadden
+analise-logistica-hosmer_lemeshow = Hosmer-Lemeshow
+analise-logistica-p_hosmer_lemeshow = p de Hosmer-Lemeshow
+analise-logistica-acerto = % bien classés
+analise-logistica-coeficientes = Coefficients
+analise-logistica-termo = terme
+analise-logistica-coeficiente = coefficient
+analise-logistica-ep = ET
+analise-logistica-razao_de_chances = rapport des cotes
+analise-logistica-ic95 = IC 95 %
+analise-logistica-intervalo = { $lo } à { $hi }
+analise-logistica-constante = constante
+analise-logistica-observado = observé { $valor }
+analise-logistica-previsto = prévu { $valor }
+analise-logistica-classificacao = Classement avec seuil { $corte }
+analise-logistica-probabilidade_ajustada = Probabilité ajustée de { $evento }
+analise-logistica-p_evento = P({ $evento })
+analise-logistica-conclusao = Logistique de { $resposta } = { $evento } : le modèle a p = { $p } au test G et classe bien { $acerto } % des lignes.
+analise-logistica-referencia = Le prédicteur texte { $nome } est entré avec { $nivel } comme référence : chaque rapport des cotes compare un niveau à celui-ci.
+analise-logistica-linhas_fora = { $n } ligne(s) laissée(s) de côté faute d’un prédicteur.
+analise-logistica-poucos_eventos = Seulement { $menor } cas dans la plus petite classe pour { $termos } terme(s) : on en veut d’habitude au moins 10 par terme, et les estimations peuvent être instables.
+analise-logistica-ajuste_ruim = Hosmer-Lemeshow rejette l’ajustement (p = { $p }) : la courbe logistique suit mal les données.
+
+# Gravar colunas do resultado na planilha
+analise-johnson-coluna = { $nome } Johnson
+analise-logistica-coluna = P({ $evento })
+app-planilha_mudou_desde_a_analise = La feuille a changé depuis l’analyse : relancez l’analyse pour écrire les colonnes.
+app-colunas_gravadas = Colonnes écrites dans la feuille : { $nomes }.
+ui-resultado-gravar_na_planilha = Écrire dans la feuille
+ui-resultado-colunas_novas = Nouvelles colonnes : { $nomes }
+ui-resultado-gravar_as_colunas = Écrire les colonnes

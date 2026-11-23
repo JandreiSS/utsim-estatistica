@@ -13,9 +13,16 @@ use crate::planilha::fmt;
 
 const ALTURA_GRAFICO: f32 = 260.0;
 
+/// Acima disto a tabela desenha só as linhas visíveis, numa rolagem própria.
+const LINHAS_GRADE: usize = 50;
+
 pub(crate) fn tabela(ui: &mut egui::Ui, id: &str, t: &Tabela) {
     if !t.titulo.is_empty() {
         ui.strong(&t.titulo);
+    }
+    if t.linhas.len() > LINHAS_GRADE {
+        tabela_longa(ui, id, t);
+        return;
     }
     egui::Grid::new(id)
         .striped(true)
@@ -30,6 +37,52 @@ pub(crate) fn tabela(ui: &mut egui::Ui, id: &str, t: &Tabela) {
                     ui.label(c);
                 }
                 ui.end_row();
+            }
+        });
+    ui.add_space(8.0);
+}
+
+/// Uma tabela longa (os valores transformados de milhares de linhas, por exemplo): a grade
+/// desenharia todas as células a cada quadro; aqui só as linhas à vista são desenhadas, com
+/// a largura das colunas fixada pelo texto mais comprido de cada uma.
+fn tabela_longa(ui: &mut egui::Ui, id: &str, t: &Tabela) {
+    let fonte = egui::TextStyle::Body.resolve(ui.style());
+    let letra = fonte.size * 0.62;
+    let larguras: Vec<f32> = (0..t.cabecalho.len())
+        .map(|j| {
+            let n = t
+                .linhas
+                .iter()
+                .filter_map(|l| l.get(j))
+                .chain(t.cabecalho.get(j))
+                .map(|s| s.chars().count())
+                .max()
+                .unwrap_or(1);
+            (n as f32 * letra + 12.0).clamp(40.0, 320.0)
+        })
+        .collect();
+    // A altura sem o espaçamento: o `show_rows` soma o espaçamento entre as linhas.
+    let altura = ui.text_style_height(&egui::TextStyle::Body);
+    let linha = |ui: &mut egui::Ui, cel: &[String], forte: bool| {
+        ui.horizontal(|ui| {
+            for (c, w) in cel.iter().zip(&larguras) {
+                let txt = if forte {
+                    egui::RichText::new(c).strong()
+                } else {
+                    egui::RichText::new(c)
+                };
+                ui.add_sized([*w, altura], egui::Label::new(txt).truncate());
+            }
+        });
+    };
+    linha(ui, &t.cabecalho, true);
+    egui::ScrollArea::vertical()
+        .id_salt(id)
+        .max_height(altura * 20.0)
+        .auto_shrink([false, true])
+        .show_rows(ui, altura, t.linhas.len(), |ui, faixa| {
+            for l in &t.linhas[faixa] {
+                linha(ui, l, false);
             }
         });
     ui.add_space(8.0);
@@ -257,6 +310,20 @@ pub fn resultado(app: &mut App, ui: &mut egui::Ui) {
             }
             if let Some(p) = &r.proposta {
                 proposta(app, ui, p);
+            }
+            if !r.colunas.is_empty() {
+                egui::Frame::group(ui.style()).show(ui, |ui| {
+                    ui.strong(tx("ui-resultado-gravar_na_planilha"));
+                    let nomes: Vec<&str> = r.colunas.iter().map(|c| c.nome.as_str()).collect();
+                    ui.label(fx(
+                        "ui-resultado-colunas_novas",
+                        &[("nomes", vx(&nomes.join(", ")))],
+                    ));
+                    if ui.button(tx("ui-resultado-gravar_as_colunas")).clicked() {
+                        app.gravar_colunas();
+                    }
+                });
+                ui.add_space(6.0);
             }
             if !r.valores.is_empty() {
                 egui::Grid::new("valores")

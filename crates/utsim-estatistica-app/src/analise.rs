@@ -87,6 +87,7 @@ pub enum Tipo {
     Equivalencia,
     Tolerancia,
     Johnson,
+    Logistica,
     Cenarios,
     Precisao,
     AjusteDistribuicao,
@@ -101,9 +102,10 @@ pub enum TipoCampo {
     Coluna {
         numerica: bool,
     },
-    /// Várias colunas de números, ao menos `minimo`.
+    /// Várias colunas, ao menos `minimo` (`numerica`: só colunas de números).
     Colunas {
         minimo: usize,
+        numerica: bool,
     },
     Numero {
         padrao: f64,
@@ -143,7 +145,21 @@ const fn numero(rotulo: &'static str, padrao: f64) -> Campo {
 const fn colunas(rotulo: &'static str, minimo: usize) -> Campo {
     Campo {
         rotulo,
-        tipo: TipoCampo::Colunas { minimo },
+        tipo: TipoCampo::Colunas {
+            minimo,
+            numerica: true,
+        },
+    }
+}
+
+/// Várias colunas de qualquer tipo: as de texto viram indicadores.
+const fn colunas_quaisquer(rotulo: &'static str, minimo: usize) -> Campo {
+    Campo {
+        rotulo,
+        tipo: TipoCampo::Colunas {
+            minimo,
+            numerica: false,
+        },
     }
 }
 
@@ -155,7 +171,7 @@ const fn opcao(rotulo: &'static str, opcoes: &'static [&'static str]) -> Campo {
 }
 
 impl Tipo {
-    pub const TODOS: [Tipo; 31] = [
+    pub const TODOS: [Tipo; 32] = [
         Tipo::Descritiva,
         Tipo::Normalidade,
         Tipo::Johnson,
@@ -176,6 +192,7 @@ impl Tipo {
         Tipo::Friedman,
         Tipo::QuiQuadrado,
         Tipo::Regressao,
+        Tipo::Logistica,
         Tipo::Correlacao,
         Tipo::Poder,
         Tipo::Histograma,
@@ -217,6 +234,7 @@ impl Tipo {
             Tipo::Equivalencia => tx("analise-equivalencia_tost"),
             Tipo::Tolerancia => tx("analise-tolerancia-intervalo_de_tolerancia"),
             Tipo::Johnson => tx("analise-johnson-transformacao_de_johnson"),
+            Tipo::Logistica => tx("analise-logistica-regressao_logistica"),
             Tipo::Cenarios => tx("analise-comparar_cenarios"),
             Tipo::Precisao => tx("analise-precisao_e_replicacoes_necessarias"),
             Tipo::AjusteDistribuicao => tx("analise-ajuste_de_distribuicao"),
@@ -245,7 +263,7 @@ impl Tipo {
             | Tipo::Mood
             | Tipo::Friedman => Grupo::NaoParametrica,
             Tipo::QuiQuadrado => Grupo::Tabelas,
-            Tipo::Regressao | Tipo::Correlacao => Grupo::Regressao,
+            Tipo::Regressao | Tipo::Logistica | Tipo::Correlacao => Grupo::Regressao,
             Tipo::Poder => Grupo::Poder,
             Tipo::Cenarios | Tipo::Precisao | Tipo::AjusteDistribuicao => Grupo::Simulacao,
             Tipo::Histograma | Tipo::Boxplot | Tipo::ProbNormal | Tipo::Dispersao => {
@@ -311,6 +329,11 @@ impl Tipo {
             Tipo::Regressao => vec![
                 coluna(tx("analise-resposta_y")),
                 colunas(tx("analise-preditores_x"), 1),
+            ],
+            Tipo::Logistica => vec![
+                grupo(tx("analise-logistica-resposta_binaria")),
+                colunas_quaisquer(tx("analise-preditores_x"), 1),
+                numero(tx("analise-logistica-corte"), 0.5),
             ],
             Tipo::Correlacao => vec![
                 colunas(tx("analise-variaveis"), 2),
@@ -488,7 +511,7 @@ impl Pedido {
                     kt += 1;
                     Valor::Coluna(v)
                 }
-                TipoCampo::Colunas { minimo } => {
+                TipoCampo::Colunas { minimo, .. } => {
                     let v: Vec<String> = numericas
                         .iter()
                         .skip(kn)
@@ -582,7 +605,7 @@ impl Pedido {
                         ));
                     }
                 }
-                (TipoCampo::Colunas { minimo }, Valor::Colunas(l)) => {
+                (TipoCampo::Colunas { minimo, numerica }, Valor::Colunas(l)) => {
                     if l.len() < minimo {
                         return Err(fx(
                             "analise-pede_ao_menos_coluna_s",
@@ -593,7 +616,7 @@ impl Pedido {
                         let i = p.indice(nome).ok_or_else(|| {
                             fx("analise-a_coluna_nao_existe_mais", &[("nome", vx(&nome))])
                         })?;
-                        if p.colunas[i].tipo != TipoColuna::Numero {
+                        if numerica && p.colunas[i].tipo != TipoColuna::Numero {
                             return Err(fx("analise-nao_e_uma_coluna_de", &[("nome", vx(&nome))]));
                         }
                     }
@@ -705,6 +728,19 @@ pub struct Resultado {
     /// O que a análise propõe gravar no modelo (ajuste de distribuição, precisão).
     #[serde(default)]
     pub proposta: Option<Proposta>,
+    /// Colunas que o resultado pode gravar na planilha de origem (valores transformados,
+    /// probabilidades ajustadas), alinhadas às linhas dela. Não vão para o histórico: só o
+    /// resultado recém-feito oferece gravar.
+    #[serde(skip)]
+    pub colunas: Vec<NovaColuna>,
+}
+
+/// Uma coluna de números que a análise oferece gravar na planilha: um valor por linha
+/// (`None`: linha fora da análise).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NovaColuna {
+    pub nome: String,
+    pub valores: Vec<Option<f64>>,
 }
 
 /// Uma mudança no modelo proposta por uma análise; só vai ao modelo quando o usuário
@@ -1246,6 +1282,7 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         Tipo::Equivalencia => crate::analise_simulacao::equivalencia(pedido, p)?,
         Tipo::Tolerancia => crate::tolerancia::tolerancia(pedido, p)?,
         Tipo::Johnson => crate::johnson::johnson(pedido, p)?,
+        Tipo::Logistica => crate::logistica::logistica(pedido, p)?,
         Tipo::Cenarios => crate::analise_simulacao::cenarios(pedido, p)?,
         Tipo::Precisao => crate::analise_simulacao::precisao(pedido, p)?,
         Tipo::AjusteDistribuicao => crate::analise_simulacao::ajuste(pedido, p)?,

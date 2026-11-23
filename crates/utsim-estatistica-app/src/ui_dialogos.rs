@@ -63,9 +63,13 @@ fn formulario(ui: &mut egui::Ui, p: &Planilha, ped: &mut Pedido) -> bool {
                 (TipoCampo::Coluna { numerica }, Valor::Coluna(sel)) => {
                     escolher_coluna(ui, ("campo", k), p, numerica, sel);
                 }
-                (TipoCampo::Colunas { .. }, Valor::Colunas(lista)) => {
+                (TipoCampo::Colunas { numerica, .. }, Valor::Colunas(lista)) => {
                     ui.vertical(|ui| {
-                        for col in p.colunas.iter().filter(|c| c.tipo == Tipo::Numero) {
+                        for col in p
+                            .colunas
+                            .iter()
+                            .filter(|c| !numerica || c.tipo == Tipo::Numero)
+                        {
                             let mut m = lista.contains(&col.nome);
                             if ui.checkbox(&mut m, &col.nome).changed() {
                                 if m {
