@@ -411,7 +411,12 @@ pub fn historico(app: &mut App, ui: &mut egui::Ui) {
                             if ui.button(tx("ui-resultado-rodar_de_novo")).clicked() {
                                 rodar = Some(r.id.clone());
                             }
-                            if ui.small_button(tx("ui-resultado-tirar")).clicked() {
+                            if utsim_ui_tema::campos::botao_confirmado_com_aviso(
+                                ui,
+                                tx("ui-resultado-tirar"),
+                                tx("ui-resultado-tirar_aviso"),
+                                ("historico", &r.id),
+                            ) {
                                 remover = Some(r.id.clone());
                             }
                         });

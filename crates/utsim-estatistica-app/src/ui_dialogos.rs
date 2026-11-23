@@ -78,7 +78,12 @@ fn formulario(ui: &mut egui::Ui, p: &Planilha, ped: &mut Pedido) -> bool {
                     });
                 }
                 (TipoCampo::Numero { .. }, Valor::Numero(x)) => {
-                    ui.add(egui::DragValue::new(x).speed(0.01).max_decimals(6));
+                    ui.add(
+                        egui::DragValue::new(x)
+                            .speed(0.01)
+                            .max_decimals(6)
+                            .custom_parser(utsim_ui_tema::campos::ler_numero),
+                    );
                 }
                 (TipoCampo::Opcao { opcoes }, Valor::Opcao(i)) => {
                     egui::ComboBox::from_id_salt(("opcao", k))
@@ -134,6 +139,7 @@ pub fn dialogos(app: &mut App, ctx: &egui::Context) {
         Dialogo::DoeCriar(_) => tx("ui-dialogos-criar_plano_de_experimento").into(),
         Dialogo::DoeRodar(_) => tx("ui-dialogos-rodar_o_plano_no_modelo").into(),
         Dialogo::RespostaQualidade { titulo, .. } => titulo.clone(),
+        Dialogo::TrocarPlanilha { .. } => tx("ui-dialogos-mudancas_nao_gravadas").into(),
     };
     egui::Window::new(titulo)
         .collapsible(false)
@@ -159,6 +165,35 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
             ui.add_enabled(pronto, egui::Button::new(tx("ui-dialogos-rodar")))
                 .clicked()
                 && app.executar(ped)
+        }
+        Dialogo::TrocarPlanilha { id } => {
+            ui.label(fx(
+                "ui-dialogos-a_planilha_tem_mudancas_nao_gravadas",
+                &[("nome", vx(&p.nome))],
+            ));
+            let mut fechar = false;
+            ui.horizontal(|ui| {
+                if ui.button(tx("ui-dialogos-gravar_e_abrir")).clicked() {
+                    if app.gravar_planilha() {
+                        app.abrir_planilha(id);
+                    }
+                    fechar = true;
+                }
+                if ui
+                    .button(
+                        egui::RichText::new(tx("ui-dialogos-abrir_sem_gravar"))
+                            .color(ui.visuals().error_fg_color),
+                    )
+                    .clicked()
+                {
+                    app.abrir_planilha(id);
+                    fechar = true;
+                }
+                if ui.button(tx("ui-dialogos-cancelar")).clicked() {
+                    fechar = true;
+                }
+            });
+            fechar
         }
         Dialogo::NovaPlanilha { nome } => {
             ui.horizontal(|ui| {

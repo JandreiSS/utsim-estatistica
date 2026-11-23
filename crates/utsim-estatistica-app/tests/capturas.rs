@@ -65,3 +65,65 @@ fn planilha_e_resultado() {
     let img = cap.imagem(3, |ui| app.draw(ui));
     salvar(&img, "estatistica_regressao.png");
 }
+
+/// Colar do Excel com cabeçalho dá nome às colunas; abrir outra planilha com mudanças não
+/// gravadas pergunta antes; apagar uma planilha pede confirmação.
+#[test]
+fn colar_cabecalho_trocar_e_apagar() {
+    use utsim_estatistica_app::app::Dialogo;
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = App::new(Some(dir.path().join("cfg.json")));
+    app.abrir_apps = false;
+    assert!(
+        app.sessao
+            .criar(&dir.path().join("unidade"), "Laboratório", "Ana")
+    );
+    app.nova_planilha("Diâmetros");
+    let texto = "Máquina\tDiâmetro (mm)\r\nA\t10,02\r\nB\t9,98\r\nA\t10,05\r\n";
+    assert!(app.grade.colar(&mut app.planilha, texto).is_some());
+    assert_eq!(app.planilha.colunas[1].nome, "Diâmetro (mm)");
+    assert!(app.gravar_planilha());
+    let primeira = app.planilha.id.clone();
+    app.nova_planilha("Outra");
+    app.planilha.definir(0, 0, "1");
+    app.pedir_abrir(&primeira);
+    assert_eq!(
+        app.dialogo,
+        Some(Dialogo::TrocarPlanilha {
+            id: primeira.clone()
+        })
+    );
+    let ctx = Context::default();
+    let mut cap = Captura::new(ctx.clone(), vec2(1280.0, 620.0));
+    let mut fotos = vec![(
+        "estatistica_trocar_planilha",
+        cap.imagem(3, |ui| app.draw(ui)),
+    )];
+    app.dialogo = None;
+    app.abrir_planilha(&primeira);
+    fotos.push((
+        "estatistica_cabecalho_colado",
+        cap.imagem(3, |ui| app.draw(ui)),
+    ));
+    app.tela = Tela::Unidade;
+    ctx.data_mut(|d| {
+        d.insert_temp(
+            eframe::egui::Id::new(("utsim_botao_confirmado", ("planilha", &primeira))),
+            true,
+        )
+    });
+    fotos.push((
+        "estatistica_apagar_planilha",
+        cap.imagem(3, |ui| app.draw(ui)),
+    ));
+    app.apagar_planilha(&primeira);
+    assert!(app.lista.iter().all(|(i, _)| i != &primeira));
+    assert!(app.planilha.id.is_empty() && app.alterada);
+    if let Some(d) = std::env::var_os("UTSIM_CAPTURAS") {
+        let d = std::path::PathBuf::from(d);
+        std::fs::create_dir_all(&d).unwrap();
+        for (nome, img) in &fotos {
+            img.salvar_png(&d.join(format!("{nome}.png"))).unwrap();
+        }
+    }
+}

@@ -83,6 +83,44 @@ pub struct Grade {
 
 /// Lê texto com tabulações e quebras de linha (o que o Excel copia).
 /// Uma célula entre aspas pode ter tabulação, quebra de linha e `""` (uma aspa).
+/// Os nomes das colunas quando o texto colado no alto de colunas vazias traz um cabeçalho
+/// (como o Excel copia): a primeira linha só tem textos, não repetidos, que não são números
+/// nem nomes de outras colunas, e embaixo há algum número.
+fn cabecalho_colado(p: &Planilha, blocos: &[Vec<String>], sel: Area) -> Option<Vec<String>> {
+    if sel.lin0 != 0 || sel.celulas() != 1 || blocos.len() < 2 {
+        return None;
+    }
+    let nomes: Vec<String> = blocos[0].iter().map(|n| n.trim().to_string()).collect();
+    let largura = blocos.iter().map(Vec::len).max().unwrap_or(0);
+    if nomes.len() != largura
+        || nomes
+            .iter()
+            .any(|n| n.is_empty() || crate::planilha::numero(n).is_some())
+    {
+        return None;
+    }
+    let cols = sel.col0..sel.col0 + largura;
+    let vazias = cols.clone().all(|c| {
+        p.colunas
+            .get(c)
+            .is_none_or(|x| x.celulas.iter().all(|t| t.trim().is_empty()))
+    });
+    let tem_numero = blocos[1..]
+        .iter()
+        .flatten()
+        .any(|t| crate::planilha::numero(t).is_some());
+    let repetidos = nomes
+        .iter()
+        .enumerate()
+        .any(|(i, n)| nomes[..i].contains(n));
+    let de_outra = p
+        .colunas
+        .iter()
+        .enumerate()
+        .any(|(i, c)| !cols.contains(&i) && nomes.contains(&c.nome));
+    (vazias && tem_numero && !repetidos && !de_outra).then_some(nomes)
+}
+
 pub fn ler_tsv(texto: &str) -> Vec<Vec<String>> {
     let t = texto.strip_suffix('\n').unwrap_or(texto);
     let t = t.strip_suffix('\r').unwrap_or(t);
@@ -330,8 +368,12 @@ impl Grade {
             let v = blocos[0][0].clone();
             blocos = vec![vec![v; sel.col1 - sel.col0 + 1]; sel.lin1 - sel.lin0 + 1];
         }
-        let altura = blocos.len();
         let largura = blocos.iter().map(Vec::len).max().unwrap_or(0);
+        let nomes = cabecalho_colado(p, &blocos, sel);
+        if nomes.is_some() {
+            blocos.remove(0);
+        }
+        let altura = blocos.len();
         if altura == 0 || largura == 0 {
             return None;
         }
@@ -347,6 +389,9 @@ impl Grade {
             for (j, v) in linha.iter().enumerate() {
                 p.colunas[area.col0 + j].celulas[area.lin0 + i] = v.trim().to_string();
             }
+        }
+        for (j, n) in nomes.unwrap_or_default().iter().enumerate() {
+            p.colunas[area.col0 + j].nome = n.clone();
         }
         Grade::deduzir(p, area.col0..=area.col1);
         self.ancora = Pos::new(area.lin0, area.col0);
@@ -530,6 +575,8 @@ mod tests {
     fn colar_do_excel_copiar_e_recortar() {
         let mut p = vazia();
         let mut g = Grade::nova();
+        // Coluna A já ocupada: o cabeçalho não é lido como nomes.
+        g.escrever(&mut p, Pos::new(5, 0), "x");
         g.ir(Pos::new(0, 0), false);
         let a = g
             .colar(&mut p, "nome\tvalor\r\nA\t1,5\r\nB\t2\r\n")
@@ -545,7 +592,8 @@ mod tests {
         );
         assert_eq!(p.celula(2, 0), "B");
         assert_eq!(p.colunas[0].tipo, Tipo::Texto);
-        // O cabeçalho colado vira texto na coluna B: a coluna é de texto até virar o nome.
+        // Colado no meio dos dados, o cabeçalho vira texto na coluna B, que é de texto até
+        // virar o nome.
         g.renomear(&mut p, 1, "valor").unwrap();
         g.ir(Pos::new(0, 1), false);
         g.apagar(&mut p);
@@ -639,6 +687,29 @@ mod tests {
         assert_eq!(p.colunas[5].nome, "peso");
         assert!(g.desfazer(&mut p));
         assert_eq!(p.colunas.len(), 3);
+    }
+
+    #[test]
+    fn cabecalho_do_excel_vira_nome_das_colunas() {
+        let mut p = vazia();
+        let mut g = Grade::nova();
+        let a = g
+            .colar(&mut p, "Máquina\tDiâmetro (mm)\r\nA\t10,02\r\nB\t9,98\r\n")
+            .unwrap();
+        assert_eq!((a.lin0, a.lin1, a.col1), (0, 1, 1));
+        assert_eq!(p.colunas[0].nome, "Máquina");
+        assert_eq!(p.colunas[1].nome, "Diâmetro (mm)");
+        assert_eq!(p.valores(1), vec![10.02, 9.98]);
+        assert_eq!(p.colunas[1].tipo, Tipo::Numero);
+        // Desfazer volta tudo de uma vez.
+        assert!(g.desfazer(&mut p));
+        assert!(p.colunas.iter().all(|c| c.nome != "Máquina"));
+        // Só textos, sem número embaixo: fica tudo como dado.
+        let mut q = vazia();
+        let mut g = Grade::nova();
+        g.colar(&mut q, "a\tb\nc\td\n").unwrap();
+        assert_eq!(q.celula(0, 0), "a");
+        assert_eq!(q.colunas[0].nome, "C1");
     }
 
     #[test]

@@ -25,18 +25,30 @@ pub fn lista(app: &mut App, ui: &mut egui::Ui) {
         ui.label(tx("ui-planilha-nenhuma_planilha_ainda_use_arquivo"));
     }
     let mut abrir = None;
+    let mut apagar = None;
     egui::Grid::new("lista_planilhas")
         .striped(true)
-        .num_columns(2)
+        .num_columns(3)
         .show(ui, |ui| {
             for (id, nome) in &app.lista {
                 ui.label(nome);
                 if ui.button(tx("ui-planilha-abrir")).clicked() {
                     abrir = Some(id.clone());
                 }
+                if utsim_ui_tema::campos::botao_confirmado_com_aviso(
+                    ui,
+                    tx("ui-planilha-apagar_planilha"),
+                    tx("ui-planilha-apagar_planilha_aviso"),
+                    ("planilha", id),
+                ) {
+                    apagar = Some(id.clone());
+                }
                 ui.end_row();
             }
         });
+    if let Some(id) = apagar {
+        app.apagar_planilha(&id);
+    }
     ui.horizontal(|ui| {
         if ui.button(tx("ui-planilha-nova_planilha")).clicked() {
             app.dialogo = Some(Dialogo::NovaPlanilha {
@@ -52,7 +64,7 @@ pub fn lista(app: &mut App, ui: &mut egui::Ui) {
         }
     });
     if let Some(id) = abrir {
-        app.abrir_planilha(&id);
+        app.pedir_abrir(&id);
     }
 }
 

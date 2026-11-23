@@ -99,6 +99,10 @@ pub enum Dialogo {
     DoeCriar(crate::doe::Criar),
     /// DOE > Rodar o plano no modelo.
     DoeRodar(crate::doe::Rodar),
+    /// Abrir outra planilha com mudanças não gravadas na aberta.
+    TrocarPlanilha {
+        id: String,
+    },
     /// Os indicadores que o UTSim Qualidade devolveu.
     RespostaQualidade {
         titulo: String,
@@ -279,6 +283,43 @@ impl App {
                 self.sessao.falhar(e);
                 false
             }
+        }
+    }
+
+    /// Abrir pelo usuário: com mudanças não gravadas, pergunta antes.
+    pub fn pedir_abrir(&mut self, id: &str) {
+        if self.alterada && self.planilha.id != id {
+            self.dialogo = Some(Dialogo::TrocarPlanilha { id: id.to_string() });
+            self.tela = Tela::Planilha;
+        } else if self.planilha.id != id || self.planilha.id.is_empty() {
+            self.abrir_planilha(id);
+        } else {
+            self.tela = Tela::Planilha;
+        }
+    }
+
+    /// Apaga a planilha gravada. Se for a aberta, ela continua na tela como nova.
+    pub fn apagar_planilha(&mut self, id: &str) {
+        let Some(u) = self.sessao.unidade.as_ref() else {
+            return;
+        };
+        let nome = self
+            .lista
+            .iter()
+            .find(|(i, _)| i == id)
+            .map(|(_, n)| n.clone())
+            .unwrap_or_default();
+        let r = projeto::remover_planilha(u, id);
+        if self
+            .sessao
+            .resultado(r, &fx("app-planilha_apagada", &[("nome", vx(&nome))]))
+            .is_some()
+        {
+            if self.planilha.id == id {
+                self.planilha.id.clear();
+                self.alterada = true;
+            }
+            self.recarregar_lista();
         }
     }
 
@@ -1044,7 +1085,7 @@ impl App {
                         }
                         for (id, nome) in self.lista.clone() {
                             if ui.button(&nome).clicked() {
-                                self.abrir_planilha(&id);
+                                self.pedir_abrir(&id);
                             }
                         }
                     });
@@ -1365,6 +1406,7 @@ impl App {
         let saida = {
             let lista = self.lista.clone();
             let mut abrir = None;
+            let mut apagar = None;
             let s = self
                 .inicial
                 .ui_com(ui, &mut self.sessao, &marca_do_app(), &extras, |ui| {
@@ -1381,19 +1423,36 @@ impl App {
                     ui.add_space(6.0);
                     ui.horizontal_wrapped(|ui| {
                         for (id, nome) in &lista {
-                            if ui
-                                .button(nome)
-                                .on_hover_text(tx("app-abrir_a_planilha"))
-                                .clicked()
-                            {
-                                abrir = Some(id.clone());
-                            }
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 2.0;
+                                if ui
+                                    .button(nome)
+                                    .on_hover_text(tx("app-abrir_a_planilha"))
+                                    .clicked()
+                                {
+                                    abrir = Some(id.clone());
+                                }
+                                if utsim_ui_tema::campos::botao_confirmado_com_aviso(
+                                    ui,
+                                    "×",
+                                    &format!(
+                                        "{} {}",
+                                        tx("ui-planilha-apagar_planilha"),
+                                        tx("ui-planilha-apagar_planilha_aviso")
+                                    ),
+                                    ("planilha", id),
+                                ) {
+                                    apagar = Some(id.clone());
+                                }
+                            });
                         }
                     });
                 });
             if let Some(id) = abrir {
-                self.abrir_planilha(&id);
-                self.tela = Tela::Planilha;
+                self.pedir_abrir(&id);
+            }
+            if let Some(id) = apagar {
+                self.apagar_planilha(&id);
             }
             s
         };
