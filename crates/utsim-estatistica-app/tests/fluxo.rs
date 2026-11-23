@@ -188,6 +188,40 @@ fn historico_roda_de_novo_e_avisa_quando_os_dados_mudam() {
 }
 
 #[test]
+fn renomear_analise_e_contar_as_que_dependem_da_planilha() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = unidade(dir.path());
+    importar_csv(&mut app, dir.path());
+    let planilha = app.planilha.id.clone();
+    assert_eq!(app.dependentes(&planilha), 0);
+    assert!(app.executar(&Pedido::novo(Tipo::TDuas, &app.planilha)));
+    assert!(app.executar(&Pedido::novo(Tipo::Descritiva, &app.planilha)));
+    // O histórico guardado acompanha o diário: as duas análises novas aparecem.
+    assert_eq!(app.dependentes(&planilha), 2);
+    assert_eq!(app.dependentes("outra"), 0);
+
+    let id = app.atual.as_ref().unwrap().registro.id.clone();
+    assert!(app.renomear_analise(&id, "  Diâmetros do lote 7 "));
+    let h = app.historico();
+    let r = h.iter().find(|r| r.id == id).unwrap();
+    assert_eq!(r.titulo, "Diâmetros do lote 7");
+    assert_eq!(h.len(), 2);
+    assert_eq!(
+        app.atual.as_ref().unwrap().registro.titulo,
+        "Diâmetros do lote 7"
+    );
+    // Nome vazio é recusado, e o nome fica.
+    assert!(!app.renomear_analise(&id, "  "));
+    let h = projeto::historico(app.sessao.unidade.as_ref().unwrap());
+    assert!(
+        h.iter()
+            .any(|r| r.id == id && r.titulo == "Diâmetros do lote 7")
+    );
+    // Renomeada, ainda roda de novo.
+    assert!(app.rodar_de_novo(&id));
+}
+
+#[test]
 fn relatorios_por_analise_e_consolidado() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = unidade(dir.path());

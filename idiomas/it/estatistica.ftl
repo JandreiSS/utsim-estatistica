@@ -688,11 +688,6 @@ ui-modelo-trava_tomada_o_modelo_esta = Blocco acquisito: il modello è aperto pe
 
 ## ui_planilha.rs
 
-ui-planilha-planilhas_da_unidade = Fogli dell'unità
-ui-planilha-nenhuma_planilha_ainda_use_arquivo = Ancora nessun foglio. Usa File › Nuovo foglio o Importa CSV o xlsx.
-ui-planilha-abrir = Apri
-ui-planilha-nova_planilha = Nuovo foglio
-ui-planilha-importar_csv_ou_xlsx = Importa CSV o xlsx
 ui-planilha-nenhuma_unidade_aberta_abra_ou = Nessuna unità aperta: apri o crea un'unità per salvare il foglio e analizzare.
 ui-planilha-ir_para_unidade = Vai a Unità
 ui-planilha-nome = Nome:
@@ -898,7 +893,6 @@ analise-johnson-antes_de = Prima: { $nome }
 analise-johnson-depois_de = Dopo: { $nome } trasformata
 app-planilha_apagada = Foglio { $nome } eliminato.
 ui-planilha-apagar_planilha = Elimina
-ui-planilha-apagar_planilha_aviso = Elimina il file del foglio. Le analisi nella cronologia restano, ma non si possono rieseguire.
 ui-dialogos-mudancas_nao_gravadas = Modifiche non salvate
 ui-dialogos-a_planilha_tem_mudancas_nao_gravadas = Il foglio { $nome } ha modifiche non salvate.
 ui-dialogos-gravar_e_abrir = Salva e apri
@@ -949,3 +943,15 @@ app-colunas_gravadas = Colonne scritte nel foglio: { $nomes }.
 ui-resultado-gravar_na_planilha = Scrivi nel foglio
 ui-resultado-colunas_novas = Colonne nuove: { $nomes }
 ui-resultado-gravar_as_colunas = Scrivi le colonne
+
+# Renomear análise e apagar planilha com análises dependentes
+app-apagar_planilha_pergunta = { $n ->
+    [0] Eliminare il foglio «{ $nome }»? Nessuna analisi dello storico è stata fatta su di esso.
+    [one] Eliminare il foglio «{ $nome }»? 1 analisi dello storico è stata fatta su di esso: resta nello storico, ma non potrà essere rifatta.
+   *[other] Eliminare il foglio «{ $nome }»? { $n } analisi dello storico sono state fatte su di esso: restano nello storico, ma non potranno essere rifatte.
+}
+app-nome_da_analise_vazio = Dia un nome all’analisi.
+app-analise_renomeada = Analisi rinominata: { $titulo }.
+ui-resultado-renomear = Rinomina
+ui-resultado-renomear_dica = Dare un altro nome all’analisi (o doppio clic sul nome). Invio salva, Esc annulla.
+ui-resultado-planilha_apagada = Il foglio di questa analisi è stato eliminato: non si può rifare.

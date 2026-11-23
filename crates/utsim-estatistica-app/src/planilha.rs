@@ -148,19 +148,56 @@ pub struct Planilha {
     pub colunas: Vec<Coluna>,
 }
 
-/// Lê um número escrito com vírgula ou ponto decimal (`1,5`, `1.5`, `1.234,5`). Vazio ou
+/// Lê um número escrito com vírgula ou ponto decimal (`1,5`, `1.5`, `1.234,5`, `1,234.5`).
+/// Com as duas marcas, a última é a decimal. Uma marca só é sempre decimal: é a forma que o
+/// próprio app grava; o milhar digitado pelo usuário vira número em [`entrada`]. Vazio ou
 /// texto: `None`.
 pub fn numero(texto: &str) -> Option<f64> {
     let t = texto.trim().trim_matches('"').replace(' ', "");
     if t.is_empty() {
         return None;
     }
-    let t = match (t.contains(','), t.contains('.')) {
-        (true, true) => t.replace('.', "").replace(',', "."),
-        (true, false) => t.replace(',', "."),
+    let t = match (t.rfind(','), t.rfind('.')) {
+        (Some(v), Some(p)) if v > p => t.replace('.', "").replace(',', "."),
+        (Some(_), Some(_)) => t.replace(',', ""),
+        (Some(_), None) => t.replace(',', "."),
         _ => t,
     };
     t.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+/// O texto que o usuário digitou ou colou numa célula, com o separador de milhar da língua
+/// tirado: em português `1.234` é mil duzentos e trinta e quatro e fica `1234`; em inglês
+/// `1,234` e `1,234.5` ficam `1234` e `1234.5`. O resto (`1,5`, `0.25`, texto) fica como
+/// veio, porque [`numero`] lê com uma marca só como decimal.
+pub fn entrada(texto: &str) -> String {
+    let t = texto.trim();
+    let milhar = utsim_idiomas::atual().separador_decimal() == '.';
+    let (marca, decimal) = if milhar { (',', '.') } else { ('.', ',') };
+    let (inteiro, fracao) = match t.split_once(decimal) {
+        Some((i, f)) if milhar && !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()) => {
+            (i, Some(f))
+        }
+        Some(_) => return t.to_string(),
+        None => (t, None),
+    };
+    let sem_sinal = inteiro.strip_prefix(['-', '+']).unwrap_or(inteiro);
+    let mut grupos = sem_sinal.split(marca);
+    let primeiro = grupos.next().unwrap_or_default();
+    let agrupado = sem_sinal.contains(marca)
+        && (1..=3).contains(&primeiro.len())
+        && !primeiro.starts_with('0')
+        && primeiro.bytes().all(|b| b.is_ascii_digit())
+        && grupos.all(|g| g.len() == 3 && g.bytes().all(|b| b.is_ascii_digit()));
+    if !agrupado {
+        return t.to_string();
+    }
+    let mut s = inteiro.replace(marca, "");
+    if let Some(f) = fracao {
+        s.push('.');
+        s.push_str(f);
+    }
+    s
 }
 
 /// Uma data `aaaa-mm-dd` ou `dd/mm/aaaa`, como número de dias para ordenar.
@@ -758,10 +795,34 @@ mod tests {
     }
 
     #[test]
+    fn milhar_digitado_segue_a_lingua() {
+        use utsim_idiomas::Idioma;
+        let lido = |t: &str| numero(&entrada(t));
+        utsim_idiomas::definir_nesta_thread(Some(Idioma::PtBr));
+        assert_eq!(lido("1.234"), Some(1234.0));
+        assert_eq!(lido("-12.345.678"), Some(-12345678.0));
+        assert_eq!(lido("1.234,5"), Some(1234.5));
+        assert_eq!(lido("1,5"), Some(1.5));
+        // Sem grupos de três, o ponto continua decimal.
+        assert_eq!(lido("1.5"), Some(1.5));
+        assert_eq!(lido("0.234"), Some(0.234));
+        assert_eq!(lido("1.2345"), Some(1.2345));
+        assert_eq!(entrada(" máquina 1.234 "), "máquina 1.234");
+        utsim_idiomas::definir_nesta_thread(Some(Idioma::En));
+        assert_eq!(lido("1.234"), Some(1.234));
+        assert_eq!(lido("1,234"), Some(1234.0));
+        assert_eq!(lido("1,234,567.25"), Some(1234567.25));
+        assert_eq!(lido("1,5"), Some(1.5));
+        assert_eq!(lido("0,234"), Some(0.234));
+        utsim_idiomas::definir_nesta_thread(None);
+    }
+
+    #[test]
     fn numeros_com_virgula_e_ponto() {
         assert_eq!(numero("1,5"), Some(1.5));
         assert_eq!(numero(" 2.25 "), Some(2.25));
         assert_eq!(numero("1.234,5"), Some(1234.5));
+        assert_eq!(numero("1,234.5"), Some(1234.5));
         assert_eq!(numero("abc"), None);
         assert_eq!(numero(""), None);
         assert_eq!(fmt(1.5), "1,5");

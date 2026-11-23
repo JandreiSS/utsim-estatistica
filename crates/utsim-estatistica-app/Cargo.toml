@@ -2,7 +2,7 @@
 name = "utsim-estatistica-app"
 description = "UTSim Estatística: planilha, análises estatísticas, gráficos e relatórios sobre dados da simulação, reais ou digitados (janela nativa)"
 # Own version and tag (`es-v<version>`), apart from the simulator (docs/plano_estatistica.md).
-version = "0.8.0"
+version = "0.8.2"
 edition.workspace = true
 # eframe 0.36 needs Rust 1.95.
 rust-version = "1.95"

@@ -686,11 +686,6 @@ ui-modelo-trava_tomada_o_modelo_esta = Bloqueo tomado: el modelo está abierto p
 
 ## ui_planilha.rs
 
-ui-planilha-planilhas_da_unidade = Hojas de la unidad
-ui-planilha-nenhuma_planilha_ainda_use_arquivo = Ninguna hoja todavía. Use Archivo › Nueva hoja o Importar CSV o xlsx.
-ui-planilha-abrir = Abrir
-ui-planilha-nova_planilha = Nueva hoja
-ui-planilha-importar_csv_ou_xlsx = Importar CSV o xlsx
 ui-planilha-nenhuma_unidade_aberta_abra_ou = Ninguna unidad abierta: abra o cree una para guardar la hoja y analizar.
 ui-planilha-ir_para_unidade = Ir a Unidad
 ui-planilha-nome = Nombre:
@@ -896,7 +891,6 @@ analise-johnson-antes_de = Antes: { $nome }
 analise-johnson-depois_de = Después: { $nome } transformada
 app-planilha_apagada = Hoja { $nome } eliminada.
 ui-planilha-apagar_planilha = Eliminar
-ui-planilha-apagar_planilha_aviso = Elimina el archivo de la hoja. Los análisis del historial se mantienen, pero no se pueden volver a ejecutar.
 ui-dialogos-mudancas_nao_gravadas = Cambios sin guardar
 ui-dialogos-a_planilha_tem_mudancas_nao_gravadas = La hoja { $nome } tiene cambios sin guardar.
 ui-dialogos-gravar_e_abrir = Guardar y abrir
@@ -947,3 +941,15 @@ app-colunas_gravadas = Columnas grabadas en la planilla: { $nomes }.
 ui-resultado-gravar_na_planilha = Grabar en la planilla
 ui-resultado-colunas_novas = Columnas nuevas: { $nomes }
 ui-resultado-gravar_as_colunas = Grabar las columnas
+
+# Renomear análise e apagar planilha com análises dependentes
+app-apagar_planilha_pergunta = { $n ->
+    [0] ¿Borrar la planilla "{ $nome }"? Ningún análisis del historial se hizo sobre ella.
+    [one] ¿Borrar la planilla "{ $nome }"? 1 análisis del historial se hizo sobre ella: sigue en el historial, pero no podrá ejecutarse de nuevo.
+   *[other] ¿Borrar la planilla "{ $nome }"? { $n } análisis del historial se hicieron sobre ella: siguen en el historial, pero no podrán ejecutarse de nuevo.
+}
+app-nome_da_analise_vazio = Dé un nombre al análisis.
+app-analise_renomeada = Análisis renombrado: { $titulo }.
+ui-resultado-renomear = Renombrar
+ui-resultado-renomear_dica = Dar otro nombre al análisis (o doble clic en el nombre). Enter graba, Esc cancela.
+ui-resultado-planilha_apagada = La planilla de este análisis fue borrada: no se puede ejecutar de nuevo.

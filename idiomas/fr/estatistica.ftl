@@ -688,11 +688,6 @@ ui-modelo-trava_tomada_o_modelo_esta = Verrou pris : le modèle est ouvert en é
 
 ## ui_planilha.rs
 
-ui-planilha-planilhas_da_unidade = Feuilles de l'unité
-ui-planilha-nenhuma_planilha_ainda_use_arquivo = Aucune feuille pour l'instant. Utilisez Fichier › Nouvelle feuille ou Importer un CSV ou xlsx.
-ui-planilha-abrir = Ouvrir
-ui-planilha-nova_planilha = Nouvelle feuille
-ui-planilha-importar_csv_ou_xlsx = Importer un CSV ou xlsx
 ui-planilha-nenhuma_unidade_aberta_abra_ou = Aucune unité ouverte : ouvrez ou créez-en une pour enregistrer la feuille et analyser.
 ui-planilha-ir_para_unidade = Aller à l'unité
 ui-planilha-nome = Nom :
@@ -898,7 +893,6 @@ analise-johnson-antes_de = Avant : { $nome }
 analise-johnson-depois_de = Après : { $nome } transformée
 app-planilha_apagada = Feuille { $nome } supprimée.
 ui-planilha-apagar_planilha = Supprimer
-ui-planilha-apagar_planilha_aviso = Supprime le fichier de la feuille. Les analyses de l’historique restent, mais ne peuvent plus être relancées.
 ui-dialogos-mudancas_nao_gravadas = Modifications non enregistrées
 ui-dialogos-a_planilha_tem_mudancas_nao_gravadas = La feuille { $nome } a des modifications non enregistrées.
 ui-dialogos-gravar_e_abrir = Enregistrer et ouvrir
@@ -949,3 +943,15 @@ app-colunas_gravadas = Colonnes écrites dans la feuille : { $nomes }.
 ui-resultado-gravar_na_planilha = Écrire dans la feuille
 ui-resultado-colunas_novas = Nouvelles colonnes : { $nomes }
 ui-resultado-gravar_as_colunas = Écrire les colonnes
+
+# Renomear análise e apagar planilha com análises dependentes
+app-apagar_planilha_pergunta = { $n ->
+    [0] Supprimer la feuille « { $nome } » ? Aucune analyse de l’historique n’a été faite dessus.
+    [one] Supprimer la feuille « { $nome } » ? 1 analyse de l’historique a été faite dessus : elle reste dans l’historique, mais ne pourra plus être relancée.
+   *[other] Supprimer la feuille « { $nome } » ? { $n } analyses de l’historique ont été faites dessus : elles restent dans l’historique, mais ne pourront plus être relancées.
+}
+app-nome_da_analise_vazio = Donnez un nom à l’analyse.
+app-analise_renomeada = Analyse renommée : { $titulo }.
+ui-resultado-renomear = Renommer
+ui-resultado-renomear_dica = Donner un autre nom à l’analyse (ou double-clic sur le nom). Entrée enregistre, Échap annule.
+ui-resultado-planilha_apagada = La feuille de cette analyse a été supprimée : elle ne peut plus être relancée.

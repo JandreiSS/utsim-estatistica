@@ -686,11 +686,6 @@ ui-modelo-trava_tomada_o_modelo_esta = Lock acquired: the model is open for edit
 
 ## ui_planilha.rs
 
-ui-planilha-planilhas_da_unidade = Unit sheets
-ui-planilha-nenhuma_planilha_ainda_use_arquivo = No sheets yet. Use File › New sheet or Import CSV or xlsx.
-ui-planilha-abrir = Open
-ui-planilha-nova_planilha = New sheet
-ui-planilha-importar_csv_ou_xlsx = Import CSV or xlsx
 ui-planilha-nenhuma_unidade_aberta_abra_ou = No unit open: open or create one to save the sheet and analyze.
 ui-planilha-ir_para_unidade = Go to Unit
 ui-planilha-nome = Name:
@@ -896,7 +891,6 @@ analise-johnson-antes_de = Before: { $nome }
 analise-johnson-depois_de = After: { $nome } transformed
 app-planilha_apagada = Spreadsheet { $nome } deleted.
 ui-planilha-apagar_planilha = Delete
-ui-planilha-apagar_planilha_aviso = Deletes the spreadsheet file. The analyses in the history remain, but they cannot be run again.
 ui-dialogos-mudancas_nao_gravadas = Unsaved changes
 ui-dialogos-a_planilha_tem_mudancas_nao_gravadas = The spreadsheet { $nome } has unsaved changes.
 ui-dialogos-gravar_e_abrir = Save and open
@@ -947,3 +941,15 @@ app-colunas_gravadas = Columns written to the sheet: { $nomes }.
 ui-resultado-gravar_na_planilha = Write to the sheet
 ui-resultado-colunas_novas = New columns: { $nomes }
 ui-resultado-gravar_as_colunas = Write the columns
+
+# Renomear análise e apagar planilha com análises dependentes
+app-apagar_planilha_pergunta = { $n ->
+    [0] Delete the sheet "{ $nome }"? No analysis in the history was made on it.
+    [one] Delete the sheet "{ $nome }"? 1 analysis in the history was made on it: it stays in the history, but cannot be run again.
+   *[other] Delete the sheet "{ $nome }"? { $n } analyses in the history were made on it: they stay in the history, but cannot be run again.
+}
+app-nome_da_analise_vazio = Give the analysis a name.
+app-analise_renomeada = Analysis renamed: { $titulo }.
+ui-resultado-renomear = Rename
+ui-resultado-renomear_dica = Give the analysis another name (or double-click the name). Enter saves, Esc cancels.
+ui-resultado-planilha_apagada = The sheet of this analysis was deleted: it cannot be run again.

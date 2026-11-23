@@ -2,12 +2,12 @@
 //! (mais linhas e colunas que os dados), clicar e digitar, Enter e Tab andam, Shift e o
 //! arraste selecionam, colar do Excel preenche a área, copiar a seleção, cabeçalho com o
 //! nome da variável editável (duplo clique), desfazer e refazer. O comportamento fica em
-//! [`crate::grade`]; aqui só o desenho e as teclas. Também a lista das planilhas da unidade.
+//! [`crate::grade`]; aqui só o desenho e as teclas.
 
 use crate::texto::{fx, tx, vx};
 use eframe::egui::{self, Align2, Color32, FontId, Key, Pos2, Rect, Sense, Stroke, Vec2};
 
-use crate::app::{App, Dialogo};
+use crate::app::App;
 use crate::grade::{Grade, Pos};
 use crate::planilha::{Planilha, Tipo, data, fmt, numero};
 
@@ -17,56 +17,6 @@ const CABECALHO: f32 = 38.0;
 const NUMEROS: f32 = 48.0;
 const VERMELHO: Color32 = Color32::from_rgb(230, 90, 80);
 const LARANJA: Color32 = Color32::from_rgb(230, 160, 40);
-
-/// As planilhas gravadas na unidade.
-pub fn lista(app: &mut App, ui: &mut egui::Ui) {
-    ui.heading(tx("ui-planilha-planilhas_da_unidade"));
-    if app.lista.is_empty() {
-        ui.label(tx("ui-planilha-nenhuma_planilha_ainda_use_arquivo"));
-    }
-    let mut abrir = None;
-    let mut apagar = None;
-    egui::Grid::new("lista_planilhas")
-        .striped(true)
-        .num_columns(3)
-        .show(ui, |ui| {
-            for (id, nome) in &app.lista {
-                ui.label(nome);
-                if ui.button(tx("ui-planilha-abrir")).clicked() {
-                    abrir = Some(id.clone());
-                }
-                if utsim_ui_tema::campos::botao_confirmado_com_aviso(
-                    ui,
-                    tx("ui-planilha-apagar_planilha"),
-                    tx("ui-planilha-apagar_planilha_aviso"),
-                    ("planilha", id),
-                ) {
-                    apagar = Some(id.clone());
-                }
-                ui.end_row();
-            }
-        });
-    if let Some(id) = apagar {
-        app.apagar_planilha(&id);
-    }
-    ui.horizontal(|ui| {
-        if ui.button(tx("ui-planilha-nova_planilha")).clicked() {
-            app.dialogo = Some(Dialogo::NovaPlanilha {
-                nome: String::new(),
-            });
-        }
-        if ui.button(tx("ui-planilha-importar_csv_ou_xlsx")).clicked() {
-            app.dialogo = Some(Dialogo::Importar {
-                caminho: String::new(),
-                abas: Vec::new(),
-                aba: 0,
-            });
-        }
-    });
-    if let Some(id) = abrir {
-        app.pedir_abrir(&id);
-    }
-}
 
 /// O nome de uma coluna na posição `c`, mesmo virtual.
 fn nome_coluna(p: &Planilha, c: usize) -> String {

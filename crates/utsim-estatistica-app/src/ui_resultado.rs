@@ -411,11 +411,11 @@ fn proposta(app: &mut App, ui: &mut egui::Ui, p: &Proposta) {
 }
 
 pub fn historico(app: &mut App, ui: &mut egui::Ui) {
-    let Some(u) = app.sessao.unidade.as_ref() else {
+    if app.sessao.unidade.is_none() {
         ui.label(tx("ui-resultado-abra_uma_unidade_na_tela"));
         return;
-    };
-    let regs = crate::projeto::historico(u);
+    }
+    let regs = app.historico();
     ui.heading(tx("ui-resultado-historico_de_analises"));
     ui.label(tx("ui-resultado-cada_analise_guarda_a_planilha"));
     ui.horizontal(|ui| {
@@ -442,6 +442,9 @@ pub fn historico(app: &mut App, ui: &mut egui::Ui) {
     }
     let mut rodar = None;
     let mut remover = None;
+    // Renomear: (id, nome) ao confirmar; `None` dentro cancela.
+    let mut renomear: Option<Option<(String, String)>> = None;
+    let mut comecar = None;
     egui::ScrollArea::vertical()
         .id_salt("historico")
         .auto_shrink([false, false])
@@ -461,7 +464,7 @@ pub fn historico(app: &mut App, ui: &mut egui::Ui) {
                         ui.strong(h);
                     }
                     ui.end_row();
-                    for r in &regs {
+                    for r in regs.iter() {
                         let mut m = app.marcadas.contains(&r.id);
                         if ui.checkbox(&mut m, "").changed() {
                             if m {
@@ -470,13 +473,55 @@ pub fn historico(app: &mut App, ui: &mut egui::Ui) {
                                 app.marcadas.remove(&r.id);
                             }
                         }
-                        ui.label(&r.titulo);
+                        match &mut app.renomeando {
+                            Some((id, texto)) if *id == r.id => {
+                                let e = ui.add(
+                                    egui::TextEdit::singleline(texto)
+                                        .id_salt(("renomear", &r.id))
+                                        .desired_width(220.0),
+                                );
+                                if !e.has_focus() && !e.lost_focus() {
+                                    e.request_focus();
+                                }
+                                if e.lost_focus() {
+                                    renomear = Some(
+                                        ui.input(|i| !i.key_pressed(egui::Key::Escape))
+                                            .then(|| (id.clone(), texto.clone())),
+                                    );
+                                }
+                            }
+                            _ => {
+                                if ui
+                                    .add(egui::Label::new(&r.titulo).sense(egui::Sense::click()))
+                                    .on_hover_text(tx("ui-resultado-renomear_dica"))
+                                    .double_clicked()
+                                {
+                                    comecar = Some(r.id.clone());
+                                }
+                            }
+                        }
                         ui.label(&r.planilha_nome);
                         ui.label(format!("{} · {}", r.data, r.autor));
                         ui.add(egui::Label::new(&r.conclusao).wrap());
                         ui.horizontal(|ui| {
-                            if ui.button(tx("ui-resultado-rodar_de_novo")).clicked() {
+                            // Sem a planilha (apagada), não há o que rodar de novo.
+                            let existe = app.lista.iter().any(|(i, _)| *i == r.planilha_id);
+                            if ui
+                                .add_enabled(
+                                    existe,
+                                    egui::Button::new(tx("ui-resultado-rodar_de_novo")),
+                                )
+                                .on_disabled_hover_text(tx("ui-resultado-planilha_apagada"))
+                                .clicked()
+                            {
                                 rodar = Some(r.id.clone());
+                            }
+                            if ui
+                                .button(tx("ui-resultado-renomear"))
+                                .on_hover_text(tx("ui-resultado-renomear_dica"))
+                                .clicked()
+                            {
+                                comecar = Some(r.id.clone());
                             }
                             if utsim_ui_tema::campos::botao_confirmado_com_aviso(
                                 ui,
@@ -491,6 +536,17 @@ pub fn historico(app: &mut App, ui: &mut egui::Ui) {
                     }
                 });
         });
+    if let Some(id) = comecar
+        && let Some(r) = regs.iter().find(|r| r.id == id)
+    {
+        app.renomeando = Some((id, r.titulo.clone()));
+    }
+    if let Some(r) = renomear {
+        app.renomeando = None;
+        if let Some((id, titulo)) = r {
+            app.renomear_analise(&id, &titulo);
+        }
+    }
     if let Some(id) = rodar {
         app.rodar_de_novo(&id);
     }

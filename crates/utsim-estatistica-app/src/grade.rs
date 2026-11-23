@@ -292,6 +292,7 @@ impl Grade {
 
     /// Escreve numa célula (um passo de desfazer). Devolve se mudou algo.
     pub fn escrever(&mut self, p: &mut Planilha, pos: Pos, texto: &str) -> bool {
+        let texto = &crate::planilha::entrada(texto);
         if p.celula(pos.lin, pos.col) == texto {
             return false;
         }
@@ -387,7 +388,7 @@ impl Grade {
         Grade::garantir(p, Pos::new(area.lin1, area.col1));
         for (i, linha) in blocos.iter().enumerate() {
             for (j, v) in linha.iter().enumerate() {
-                p.colunas[area.col0 + j].celulas[area.lin0 + i] = v.trim().to_string();
+                p.colunas[area.col0 + j].celulas[area.lin0 + i] = crate::planilha::entrada(v);
             }
         }
         for (j, n) in nomes.unwrap_or_default().iter().enumerate() {
@@ -569,6 +570,27 @@ mod tests {
         g.ir(Pos::new(0, 0), false);
         g.andar(&p, -1, -1, false);
         assert_eq!(g.cursor, Pos::new(0, 0));
+    }
+
+    #[test]
+    fn milhar_digitado_ou_colado_em_portugues() {
+        utsim_idiomas::definir_nesta_thread(Some(utsim_idiomas::Idioma::PtBr));
+        let mut p = vazia();
+        let mut g = Grade::nova();
+        g.escrever(&mut p, Pos::new(0, 0), "1.234");
+        g.ir(Pos::new(1, 0), false);
+        g.colar(
+            &mut p,
+            "2.500,5
+0.75
+",
+        );
+        let v: Vec<Option<f64>> = (0..3)
+            .map(|l| crate::planilha::numero(p.celula(l, 0)))
+            .collect();
+        assert_eq!(v, [Some(1234.0), Some(2500.5), Some(0.75)]);
+        assert_eq!(p.colunas[0].tipo, Tipo::Numero);
+        utsim_idiomas::definir_nesta_thread(None);
     }
 
     #[test]

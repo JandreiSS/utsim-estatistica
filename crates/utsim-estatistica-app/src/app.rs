@@ -4,6 +4,7 @@
 use crate::texto::{fx, tx, vx};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 use eframe::egui;
@@ -154,6 +155,13 @@ pub struct App {
     /// O pedido de outro app (`--utsim-pedido`), respondido ao fechar.
     pub recebido: Option<crate::atender::Recebido>,
     versao_lida: u64,
+    /// O histórico lido do diário, guardado com a pasta e o total de operações: só é
+    /// lido de novo quando o diário muda, e não a cada quadro.
+    historico_lido: Option<(PathBuf, usize, Rc<Vec<Registro>>)>,
+    /// A planilha (id) cujo apagar espera confirmação na tela inicial.
+    pub apagar_pendente: Option<String>,
+    /// A análise do histórico sendo renomeada (id e o nome digitado).
+    pub renomeando: Option<(String, String)>,
 }
 
 /// O arquivo de configuração do app (`.../UTSim/estatistica.json`).
@@ -186,6 +194,9 @@ impl App {
             simulando: None,
             recebido: None,
             versao_lida: u64::MAX,
+            historico_lido: None,
+            apagar_pendente: None,
+            renomeando: None,
         }
     }
 
@@ -949,6 +960,63 @@ impl App {
         }
     }
 
+    /// O histórico da unidade, do mais novo para o mais antigo.
+    pub fn historico(&mut self) -> Rc<Vec<Registro>> {
+        let Some(u) = self.sessao.unidade.as_ref() else {
+            return Rc::default();
+        };
+        let (raiz, total) = (u.raiz(), u.total_operacoes());
+        match &self.historico_lido {
+            Some((r, t, v)) if r == raiz && *t == total => v.clone(),
+            _ => {
+                let v = Rc::new(projeto::historico(u));
+                self.historico_lido = Some((raiz.to_path_buf(), total, v.clone()));
+                v
+            }
+        }
+    }
+
+    /// Quantas análises do histórico foram feitas sobre a planilha.
+    pub fn dependentes(&mut self, planilha_id: &str) -> usize {
+        self.historico()
+            .iter()
+            .filter(|r| r.planilha_id == planilha_id)
+            .count()
+    }
+
+    /// Dá outro nome a uma análise do histórico.
+    pub fn renomear_analise(&mut self, id: &str, titulo: &str) -> bool {
+        let titulo = titulo.trim();
+        if titulo.is_empty() {
+            self.sessao.falhar(tx("app-nome_da_analise_vazio"));
+            return false;
+        }
+        let Some(mut reg) = self.historico().iter().find(|r| r.id == id).cloned() else {
+            self.sessao
+                .falhar(tx("app-analise_nao_encontrada_no_historico"));
+            return false;
+        };
+        let Some(u) = self.sessao.unidade.as_mut() else {
+            return false;
+        };
+        if reg.titulo == titulo {
+            return true;
+        }
+        reg.titulo = titulo.to_string();
+        let r = projeto::registrar(u, &reg);
+        let ok = self
+            .sessao
+            .resultado(r, &fx("app-analise_renomeada", &[("titulo", vx(&titulo))]))
+            .is_some();
+        if ok
+            && let Some(a) = self.atual.as_mut()
+            && a.registro.id == id
+        {
+            a.registro.titulo = reg.titulo;
+        }
+        ok
+    }
+
     pub fn remover_do_historico(&mut self, id: &str) {
         if let Some(u) = self.sessao.unidade.as_mut() {
             let r = projeto::remover(u, id);
@@ -1457,8 +1525,15 @@ impl App {
         ];
         let saida = {
             let lista = self.lista.clone();
+            // A planilha à espera de confirmação para apagar, e quantas análises dependem dela.
+            let pendente = self.apagar_pendente.clone().map(|id| {
+                let n = self.dependentes(&id);
+                (id, n)
+            });
             let mut abrir = None;
+            let mut pedir = None;
             let mut apagar = None;
+            let mut cancelar = false;
             let s = self
                 .inicial
                 .ui_com(ui, &mut self.sessao, &marca_do_app(), &extras, |ui| {
@@ -1484,26 +1559,56 @@ impl App {
                                 {
                                     abrir = Some(id.clone());
                                 }
-                                if utsim_ui_tema::campos::botao_confirmado_com_aviso(
-                                    ui,
-                                    "×",
-                                    &format!(
-                                        "{} {}",
-                                        tx("ui-planilha-apagar_planilha"),
-                                        tx("ui-planilha-apagar_planilha_aviso")
-                                    ),
-                                    ("planilha", id),
-                                ) {
-                                    apagar = Some(id.clone());
+                                if ui
+                                    .button("×")
+                                    .on_hover_text(tx("ui-planilha-apagar_planilha"))
+                                    .clicked()
+                                {
+                                    pedir = Some(id.clone());
                                 }
                             });
                         }
                     });
+                    // A confirmação diz o que se perde: as análises feitas sobre ela não
+                    // poderão ser rodadas de novo.
+                    if let Some((id, n)) = &pendente {
+                        let nome = lista
+                            .iter()
+                            .find(|(i, _)| i == id)
+                            .map_or("", |(_, n)| n.as_str());
+                        ui.add_space(6.0);
+                        ui.group(|ui| {
+                            ui.colored_label(
+                                ui.visuals().warn_fg_color,
+                                fx(
+                                    "app-apagar_planilha_pergunta",
+                                    &[("nome", vx(&nome)), ("n", vx(n))],
+                                ),
+                            );
+                            ui.horizontal(|ui| {
+                                let sim = egui::RichText::new(tx("ui-planilha-apagar_planilha"))
+                                    .color(ui.visuals().error_fg_color);
+                                if ui.button(sim).clicked() {
+                                    apagar = Some(id.clone());
+                                }
+                                if ui.button(tx("ui-dialogos-cancelar")).clicked() {
+                                    cancelar = true;
+                                }
+                            });
+                        });
+                    }
                 });
             if let Some(id) = abrir {
                 self.pedir_abrir(&id);
             }
+            if let Some(id) = pedir {
+                self.apagar_pendente = Some(id);
+            }
+            if cancelar {
+                self.apagar_pendente = None;
+            }
             if let Some(id) = apagar {
+                self.apagar_pendente = None;
                 self.apagar_planilha(&id);
             }
             s

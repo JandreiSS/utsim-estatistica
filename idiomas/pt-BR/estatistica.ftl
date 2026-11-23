@@ -710,11 +710,6 @@ ui-modelo-trava_tomada_o_modelo_esta = Trava tomada: o modelo está aberto para 
 
 ## ui_planilha.rs
 
-ui-planilha-planilhas_da_unidade = Planilhas da unidade
-ui-planilha-nenhuma_planilha_ainda_use_arquivo = Nenhuma planilha ainda. Use Arquivo › Nova planilha ou Importar CSV ou xlsx.
-ui-planilha-abrir = Abrir
-ui-planilha-nova_planilha = Nova planilha
-ui-planilha-importar_csv_ou_xlsx = Importar CSV ou xlsx
 ui-planilha-nenhuma_unidade_aberta_abra_ou = Nenhuma unidade aberta: abra ou crie uma para gravar a planilha e analisar.
 ui-planilha-ir_para_unidade = Ir para Unidade
 ui-planilha-nome = Nome:
@@ -900,7 +895,6 @@ analise-johnson-antes_de = Antes: { $nome }
 analise-johnson-depois_de = Depois: { $nome } transformada
 app-planilha_apagada = Planilha { $nome } apagada.
 ui-planilha-apagar_planilha = Apagar
-ui-planilha-apagar_planilha_aviso = Apaga o arquivo da planilha. As análises do histórico continuam, mas não dá para rodá-las de novo.
 ui-dialogos-mudancas_nao_gravadas = Mudanças não gravadas
 ui-dialogos-a_planilha_tem_mudancas_nao_gravadas = A planilha { $nome } tem mudanças não gravadas.
 ui-dialogos-gravar_e_abrir = Gravar e abrir
@@ -951,3 +945,15 @@ app-colunas_gravadas = Colunas gravadas na planilha: { $nomes }.
 ui-resultado-gravar_na_planilha = Gravar na planilha
 ui-resultado-colunas_novas = Colunas novas: { $nomes }
 ui-resultado-gravar_as_colunas = Gravar as colunas
+
+# Renomear análise e apagar planilha com análises dependentes
+app-apagar_planilha_pergunta = { $n ->
+    [0] Apagar a planilha "{ $nome }"? Nenhuma análise do histórico foi feita sobre ela.
+    [one] Apagar a planilha "{ $nome }"? 1 análise do histórico foi feita sobre ela: continua no histórico, mas não poderá ser rodada de novo.
+   *[other] Apagar a planilha "{ $nome }"? { $n } análises do histórico foram feitas sobre ela: continuam no histórico, mas não poderão ser rodadas de novo.
+}
+app-nome_da_analise_vazio = Dê um nome à análise.
+app-analise_renomeada = Análise renomeada: { $titulo }.
+ui-resultado-renomear = Renomear
+ui-resultado-renomear_dica = Dar outro nome à análise (ou duplo clique no nome). Enter grava, Esc cancela.
+ui-resultado-planilha_apagada = A planilha desta análise foi apagada: não dá para rodá-la de novo.
