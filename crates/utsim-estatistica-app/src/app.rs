@@ -1671,7 +1671,8 @@ impl App {
                     });
                 }
             }
-            Some(Saida::Acao(_)) | None => {}
+            // Os pedidos do modo sem pasta não vêm: a Estatística não o liga.
+            Some(Saida::Acao(_) | Saida::PedirAbrir(_) | Saida::PedirNova) | None => {}
         }
     }
 }
