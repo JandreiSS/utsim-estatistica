@@ -37,14 +37,14 @@ utsim-edit.workspace = true
 utsim-fit.workspace = true
 ron.workspace = true
 # Simulated measurements of the node characteristics (the same source as UTSim Qualidade).
-utsim-qualidade-core = { path = "../utsim-qualidade-core" }
+utsim-qualidade-core = { workspace = true }
 # Export the spreadsheet as xlsx (the pinned writer of the other crates).
 rust_xlsxwriter = { version = "=0.102.0", default-features = false }
 # The analysis recipes (pure `analises::run`), shared with the Seis Sigma until they move to
 # a common crate (docs/plano_estatistica.md, section 2).
-utsim-lss-core = { path = "../utsim-lss-core" }
+utsim-lss-core = { workspace = true }
 # Finds UTSim Qualidade installed by the launcher (menu Qualidade).
-utsim-launcher-core = { path = "../utsim-launcher-core" }
+utsim-launcher-core = { workspace = true }
 # Pedido entre apps (abrir_ferramenta no Qualidade).
 utsim-troca.workspace = true
 # Hash of the spreadsheets (the same sha2 as the other apps).
