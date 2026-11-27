@@ -966,3 +966,12 @@ app-sera_criada = Se creará la carpeta { $pasta }.
 app-novo_estudo = Nuevo estudio
 app-salvar_ctrl_s = Guardar  (Ctrl+S)
 app-salvar_como_ctrl_shift_s = Guardar como…  (Ctrl+Shift+S)
+
+# Pedido analisar (teste t pareado do UTSim Ambiental)
+atender-teste_resumo = Prueba t pareada: diferencia media { $diferenca }, p = { $p } (H₁: el escenario reduce), { $n } pares.
+atender-ferramenta_nao_atendida = La herramienta { $f } no se atiende en el pedido analisar (solo teste_t_pareado).
+atender-sem_arquivo = El pedido no trae el archivo de datos.
+atender-duas_colunas = El pedido necesita dos columnas: el escenario y la base.
+atender-coluna_ausente = La columna { $nome } no está en el archivo del pedido.
+atender-poucos_pares = Se necesitan al menos dos pares de valores.
+atender-teste_respondido = Prueba t pareada pedida por { $de } hecha y respondida.

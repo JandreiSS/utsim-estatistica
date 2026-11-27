@@ -186,6 +186,8 @@ Essas ferramentas ficam no UTSim Qualidade, a tela única da família para elas.
 
 O UTSim e o UTSim LSS podem pedir um experimento ao Estatística (pedido `planejar_experimento`). O pedido traz o modelo, os fatores com o campo e os níveis baixo e alto, os indicadores de resposta e, se quiser, o número máximo de corridas e as replicações. O Estatística abre na unidade do pedido (ou na última usada) com o plano pronto: o composto central de face centrada quando cabe no orçamento, senão o Box-Behnken e, para muitos fatores, o Plackett-Burman. A janela "Rodar o plano no modelo" já vem preenchida; confira os campos e rode. Analise, aplique o melhor ponto e grave como de costume. Ao fechar o Estatística, a resposta volta para quem pediu com o plano, a rodada, o melhor ponto aplicado e o que foi gravado no modelo. O modelo só muda se você aplicar e gravar.
 
+O UTSim Ambiental pede o teste da redução de um cenário (pedido `analisar`, ferramenta `teste_t_pareado`). O pedido traz o CSV pareado das replicações (`replicacao;base;cenario;diferenca`, ponto decimal) e as colunas do cenário e do base. O Estatística confere que o arquivo é o mesmo do pedido (hash), abre os dados numa planilha e mostra o teste t pareado na tela, que fica no histórico como qualquer análise. A resposta volta na hora para o Ambiental: a diferença média `cenário − base`, o intervalo de 95 % dela e o p-valor da hipótese de que o cenário reduz, com o número de pares. O modelo não muda.
+
 ## O que vem depois
 
 O plano (`docs/plano_estatistica.md`) prevê, nas próximas etapas: os pedidos `analisar` e `ajustar_distribuicao` de outros apps, GLM, stepwise, confiabilidade com censura, assistente guiado e séries temporais.

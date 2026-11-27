@@ -966,3 +966,12 @@ app-sera_criada = The folder { $pasta } will be created.
 app-novo_estudo = New study
 app-salvar_ctrl_s = Save  (Ctrl+S)
 app-salvar_como_ctrl_shift_s = Save as…  (Ctrl+Shift+S)
+
+# Pedido analisar (teste t pareado do UTSim Ambiental)
+atender-teste_resumo = Paired t test: mean difference { $diferenca }, p = { $p } (H₁: the scenario reduces), { $n } pairs.
+atender-ferramenta_nao_atendida = The tool { $f } is not served by the analisar request (only teste_t_pareado).
+atender-sem_arquivo = The request has no data file.
+atender-duas_colunas = The request needs two columns: the scenario and the base.
+atender-coluna_ausente = The column { $nome } is not in the request file.
+atender-poucos_pares = At least two pairs of values are needed.
+atender-teste_respondido = Paired t test requested by { $de } done and answered.

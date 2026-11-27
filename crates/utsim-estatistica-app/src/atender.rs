@@ -11,8 +11,16 @@
 //!   foi gravado no modelo. O modelo só muda se a pessoa aplicar e gravar, sob a trava; com
 //!   `somente_leitura` a proposta não é aplicada.
 //!
-//! Um pedido que o app não atende (outra ação, modelo ausente, fatores inválidos) recebe a
-//! resposta de erro na hora.
+//! Atende também `analisar` com a ferramenta `teste_t_pareado`, o pedido do UTSim Ambiental
+//! (contrato em `docs/troca_ambiental.md` do Ambiental): o CSV pareado vem em
+//! `entrada.arquivos` (hash conferido), as colunas em `entrada.colunas` (`[cenario, base]`),
+//! e a hipótese é H₁: `cenario − base < 0`. O app importa o CSV numa planilha, mostra o teste
+//! t pareado na tela (fica no histórico) e responde na hora, em `resultado.dados`, com
+//! `{ metrica, diferenca, de, ate, p_valor, n }` (intervalo de 95 % bilateral da diferença
+//! média; p-valor unilateral). Nada é gravado no modelo.
+//!
+//! Um pedido que o app não atende (outra ação, modelo ausente, fatores inválidos, outra
+//! ferramenta, colunas que faltam) recebe a resposta de erro na hora.
 
 use std::path::{Path, PathBuf};
 
@@ -24,6 +32,12 @@ use crate::texto::{fx, tx, vx};
 
 /// O formato de [`Resultado::dados`] de `planejar_experimento`.
 pub const FORMATO_DOE: u32 = 1;
+
+/// O formato de [`Resultado::dados`] de `analisar` / `teste_t_pareado`.
+pub const FORMATO_ANALISE: u32 = 1;
+
+/// A ferramenta de `analisar` que o app atende.
+pub const TESTE_T_PAREADO: &str = "teste_t_pareado";
 
 /// As replicações de cada corrida quando o pedido não diz.
 pub const REPLICACOES_PADRAO: u32 = 5;
@@ -58,6 +72,8 @@ pub struct Recebido {
     pub aplicado: Option<Vec<(String, String)>>,
     /// As mudanças que estavam no modelo na última gravação.
     pub gravado: Vec<String>,
+    /// O resultado de `analisar` (os `dados` da resposta), quando a análise foi feita.
+    pub analise: Option<serde_json::Value>,
     /// A resposta já foi gravada.
     pub respondido: bool,
 }
@@ -71,6 +87,7 @@ impl Recebido {
             rodada: None,
             aplicado: None,
             gravado: Vec::new(),
+            analise: None,
             respondido: false,
         }
     }
@@ -95,6 +112,30 @@ impl Recebido {
             return Resposta {
                 mensagem: Some(m.clone()),
                 ..Resposta::nova(p, Estado::Erro, origem)
+            };
+        }
+        if let Some(dados) = &self.analise {
+            let num = |k: &str| {
+                dados
+                    .get(k)
+                    .and_then(serde_json::Value::as_f64)
+                    .unwrap_or(f64::NAN)
+            };
+            return Resposta {
+                mensagem: Some(fx(
+                    "atender-teste_resumo",
+                    &[
+                        ("diferenca", vx(&crate::planilha::fmt(num("diferenca")))),
+                        ("p", vx(&crate::planilha::fmt(num("p_valor")))),
+                        ("n", vx(&num("n"))),
+                    ],
+                )),
+                resultado: Some(Resultado {
+                    ferramenta: TESTE_T_PAREADO.into(),
+                    formato: FORMATO_ANALISE,
+                    dados: dados.clone(),
+                }),
+                ..Resposta::nova(p, Estado::Concluido, origem)
             };
         }
         let Some(plano) = self.plano.as_ref().filter(|p| !p.id.is_empty()) else {
@@ -154,6 +195,26 @@ impl Recebido {
             }),
             ..Resposta::nova(p, Estado::Concluido, origem)
         }
+    }
+}
+
+/// A métrica do pedido `analisar`: a primeira de `entrada.respostas`, ou a do nome do CSV
+/// (`<cenário>_ambiental_co2e_kg.csv` → `ambiental.co2e_kg`, como o UTSim Ambiental grava),
+/// ou o nome do arquivo.
+pub fn metrica_do_pedido(p: &Pedido) -> String {
+    if let Some(m) = p.entrada.respostas.first().filter(|m| !m.trim().is_empty()) {
+        return m.trim().to_string();
+    }
+    let nome = p
+        .entrada
+        .arquivos
+        .first()
+        .and_then(|a| a.caminho.file_stem())
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    match nome.rfind("ambiental_") {
+        Some(i) => format!("ambiental.{}", &nome[i + "ambiental_".len()..]),
+        None => nome,
     }
 }
 
@@ -351,6 +412,9 @@ impl App {
         if self.sessao.unidade.is_none() {
             return self.recusar_pedido(tx("atender-sem_unidade").into());
         }
+        if pedido.acao == acao::ANALISAR {
+            return self.atender_analise(&pedido);
+        }
         let (criar, rodar) = match preparar(&pedido) {
             Ok(x) => x,
             Err(e) => return self.recusar_pedido(e),
@@ -388,6 +452,76 @@ impl App {
                 ("tipo", vx(&tx(tipo).split(" (").next().unwrap_or_default())),
             ],
         ));
+        true
+    }
+
+    /// `analisar` com `teste_t_pareado`: importa o CSV, mostra o teste na tela e responde
+    /// na hora com a diferença, o intervalo e o p-valor de H₁: `cenario − base < 0`.
+    fn atender_analise(&mut self, pedido: &Pedido) -> bool {
+        let f = pedido.ferramenta.as_deref().unwrap_or_default();
+        if f != TESTE_T_PAREADO {
+            return self.recusar_pedido(fx("atender-ferramenta_nao_atendida", &[("f", vx(&f))]));
+        }
+        let Some(arquivo) = pedido.entrada.arquivos.first() else {
+            return self.recusar_pedido(tx("atender-sem_arquivo").into());
+        };
+        if let Err(e) = pedido.conferir_entrada() {
+            return self.recusar_pedido(e.to_string());
+        }
+        let [cenario, base] = pedido.entrada.colunas.as_slice() else {
+            return self.recusar_pedido(tx("atender-duas_colunas").into());
+        };
+        if !self.importar(&arquivo.caminho, None) {
+            let e = self.sessao.mensagem.clone();
+            return self.recusar_pedido(e);
+        }
+        let (ic, ib) = match (self.planilha.indice(cenario), self.planilha.indice(base)) {
+            (Some(c), Some(b)) => (c, b),
+            (c, _) => {
+                let n = if c.is_none() { cenario } else { base };
+                return self.recusar_pedido(fx("atender-coluna_ausente", &[("nome", vx(n))]));
+            }
+        };
+        let p = &self.planilha;
+        let (cen, bas): (Vec<f64>, Vec<f64>) = (0..p.linhas())
+            .filter_map(|l| {
+                let c = crate::planilha::numero(p.celula(l, ic))?;
+                let b = crate::planilha::numero(p.celula(l, ib))?;
+                Some((c, b))
+            })
+            .unzip();
+        use utsim_stats::hypothesis::{Alternative, t_paired};
+        let (Some(menor), Some(dois)) = (
+            t_paired(&cen, &bas, 0.0, 0.95, Alternative::Less),
+            t_paired(&cen, &bas, 0.0, 0.95, Alternative::TwoSided),
+        ) else {
+            return self.recusar_pedido(tx("atender-poucos_pares").into());
+        };
+        let dados = serde_json::json!({
+            "metrica": metrica_do_pedido(pedido),
+            "diferenca": menor.estimate,
+            "de": dois.ci.low,
+            "ate": dois.ci.high,
+            "p_valor": menor.p_value,
+            "n": cen.len(),
+        });
+        if let Some(r) = self.recebido.as_mut() {
+            r.analise = Some(dados);
+        }
+        // O teste na tela e no histórico (antes = base, depois = cenário: a diferença é
+        // cenário − base).
+        let mut a = crate::analise::Pedido::novo(crate::analise::Tipo::TPareado, &self.planilha);
+        a.valores = vec![
+            crate::analise::Valor::Coluna(Some(base.clone())),
+            crate::analise::Valor::Coluna(Some(cenario.clone())),
+        ];
+        self.executar(&a);
+        match self.responder_pedido() {
+            Some(Err(e)) => self.sessao.falhar(e),
+            _ => self
+                .sessao
+                .avisar(fx("atender-teste_respondido", &[("de", vx(&pedido.de))])),
+        }
         true
     }
 
