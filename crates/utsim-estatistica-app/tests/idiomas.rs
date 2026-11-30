@@ -6,6 +6,7 @@
 use eframe::egui;
 use utsim_estatistica_app::analise::{Pedido, Tipo};
 use utsim_estatistica_app::app::{App, Dialogo, Tela};
+use utsim_estatistica_app::gemeo::{Abrir, Leitura};
 use utsim_estatistica_app::planilha::fmt;
 use utsim_estatistica_app::texto::{TEXTOS, tx};
 use utsim_idiomas::Idioma;
@@ -54,6 +55,90 @@ fn todas_as_telas_nas_cinco_linguas() {
             app.dialogo = Some(Dialogo::Analise(Pedido::novo(t, &p)));
             quadros(&mut app, &ctx, 1);
         }
+        // O projeto Gêmeo Digital: as janelas, a gravação de exemplo como planilha "Real"
+        // (KPIs, leituras, real e simulado), a comparação, os erros e o painel ao vivo.
+        let exemplo = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("examples")
+            .join("gemeo")
+            .join("gravacoes");
+        let mut abrir = Abrir {
+            gravacao: exemplo.display().to_string(),
+            ..Abrir::default()
+        };
+        for leitura in [Leitura::Janelas, Leitura::Leituras, Leitura::RealSimulado] {
+            abrir.leitura = leitura;
+            app.dialogo = Some(Dialogo::Gemeo(abrir.clone()));
+            quadros(&mut app, &ctx, 1);
+            assert!(app.abrir_gemeo(&abrir), "{}", app.sessao.mensagem);
+            assert!(!app.planilha.origem.texto().is_empty());
+            quadros(&mut app, &ctx, 1);
+        }
+        let real_simulado = app.planilha.clone();
+        let comparar = Pedido::novo(Tipo::RealSimulado, &real_simulado);
+        app.dialogo = Some(Dialogo::Analise(comparar.clone()));
+        quadros(&mut app, &ctx, 1);
+        app.dialogo = None;
+        assert!(app.executar(&comparar), "{}", app.sessao.mensagem);
+        app.tela = Tela::Resultado;
+        quadros(&mut app, &ctx, 2);
+        abrir.gravacao = dir.path().join("sem_gravacao").display().to_string();
+        app.dialogo = Some(Dialogo::Gemeo(abrir.clone()));
+        quadros(&mut app, &ctx, 1);
+        assert!(!app.abrir_gemeo(&abrir));
+        std::fs::create_dir_all(dir.path().join("sem_gravacao")).unwrap();
+        assert!(!app.abrir_gemeo(&abrir));
+        for e in [
+            utsim_gemeo::Error::NoMapping,
+            utsim_gemeo::Error::Mapping("x".into()),
+            utsim_gemeo::Error::UnknownObject("x".into()),
+            utsim_gemeo::Error::WindowTooLong {
+                window: 1.5,
+                origin: 0.0,
+                stop: 1.0,
+            },
+            utsim_gemeo::Error::ExternalDecisions,
+            utsim_gemeo::Error::Panel("x".into()),
+            utsim_gemeo::Error::Line {
+                file: "f".into(),
+                line: 2,
+                message: "x".into(),
+            },
+        ] {
+            assert!(!utsim_estatistica_app::gemeo::erro(&e).is_empty());
+        }
+        app.dialogo = Some(Dialogo::GemeoAoVivo {
+            endereco: utsim_estatistica_app::gemeo::PAINEL_PADRAO.into(),
+        });
+        quadros(&mut app, &ctx, 1);
+        app.dialogo = None;
+        let painel = |n: usize| {
+            let janelas: Vec<String> = (0..n)
+                .map(|i| {
+                    format!(
+                        r#"{{"index":{i},"start":{},"end":{},"values":{{"m.vazao":{}}}}}"#,
+                        200 * i,
+                        200 * i + 200,
+                        190 + i
+                    )
+                })
+                .collect();
+            utsim_gemeo::panel::Report::parse(&format!(
+                r#"{{"modelo":"linha","janela":200.0,"janelas":[{}],"kpis":{{}}}}"#,
+                janelas.join(",")
+            ))
+            .unwrap()
+        };
+        assert!(!app.receber_painel("http://127.0.0.1:8080", Ok(painel(0))));
+        assert!(app.receber_painel("http://127.0.0.1:8080", Ok(painel(1))));
+        assert!(app.receber_painel("http://127.0.0.1:8080", Ok(painel(2))));
+        assert!(app.receber_painel("http://127.0.0.1:8080", Ok(painel(4))));
+        assert!(!app.planilha.origem.texto().is_empty());
+        app.acompanhar_painel("http://127.0.0.1:8080");
+        app.parar_ao_vivo();
+        app.tela = Tela::Planilha;
+        quadros(&mut app, &ctx, 2);
         app.dialogo = None;
         nomes.push(tx("analise-estatistica_descritiva"));
     }

@@ -39,6 +39,8 @@ pub enum Grupo {
     Graficos,
     /// O menu DOE (planejamento de experimentos).
     Doe,
+    /// O menu Gêmeo (a fábrica real ao lado do modelo).
+    Gemeo,
 }
 
 impl Grupo {
@@ -53,6 +55,7 @@ impl Grupo {
             Grupo::Simulacao => tx("analise-simulacao"),
             Grupo::Graficos => tx("analise-graficos"),
             Grupo::Doe => tx("analise-doe"),
+            Grupo::Gemeo => tx("gemeo-grupo"),
         }
     }
 }
@@ -93,6 +96,8 @@ pub enum Tipo {
     AjusteDistribuicao,
     Superficie,
     Desejabilidade,
+    /// O real de uma gravação do gêmeo contra o simulado do mesmo modelo.
+    RealSimulado,
 }
 
 /// O que um campo do formulário pede.
@@ -171,7 +176,7 @@ const fn opcao(rotulo: &'static str, opcoes: &'static [&'static str]) -> Campo {
 }
 
 impl Tipo {
-    pub const TODOS: [Tipo; 32] = [
+    pub const TODOS: [Tipo; 33] = [
         Tipo::Descritiva,
         Tipo::Normalidade,
         Tipo::Johnson,
@@ -204,6 +209,7 @@ impl Tipo {
         Tipo::AjusteDistribuicao,
         Tipo::Superficie,
         Tipo::Desejabilidade,
+        Tipo::RealSimulado,
     ];
 
     pub fn titulo(self) -> &'static str {
@@ -240,6 +246,7 @@ impl Tipo {
             Tipo::AjusteDistribuicao => tx("analise-ajuste_de_distribuicao"),
             Tipo::Superficie => tx("analise-analisar_superficie_de_resposta"),
             Tipo::Desejabilidade => tx("analise-otimizar_respostas_desejabilidade"),
+            Tipo::RealSimulado => tx("gemeo-comparar_real_e_simulado"),
         }
     }
 
@@ -270,6 +277,7 @@ impl Tipo {
                 Grupo::Graficos
             }
             Tipo::Superficie | Tipo::Desejabilidade => Grupo::Doe,
+            Tipo::RealSimulado => Grupo::Gemeo,
         }
     }
 
@@ -439,6 +447,13 @@ impl Tipo {
                 }
                 v
             }
+            Tipo::RealSimulado => vec![
+                colunas(tx("gemeo-indicadores"), 1),
+                grupo(tx("gemeo-coluna_da_origem")),
+                coluna(rotulo_replicacao()),
+                numero(tx("analise-confianca"), NIVEL),
+                numero(tx("gemeo-meia_largura_relativa_desejada"), 5.0),
+            ],
             Tipo::AjusteDistribuicao => vec![
                 coluna(tx("analise-dados")),
                 opcao(
@@ -525,7 +540,17 @@ impl Pedido {
                 TipoCampo::Opcao { .. } => Valor::Opcao(0),
             })
             .collect();
-        Pedido { tipo, valores }
+        let mut pedido = Pedido { tipo, valores };
+        if tipo == Tipo::RealSimulado {
+            let indicadores = crate::gemeo::indicadores(p);
+            if !indicadores.is_empty() {
+                pedido.valores[0] = Valor::Colunas(indicadores);
+            }
+            if p.indice(crate::gemeo::COL_ORIGEM).is_some() {
+                pedido.valores[1] = Valor::Coluna(Some(crate::gemeo::COL_ORIGEM.into()));
+            }
+        }
+        pedido
     }
 
     pub(crate) fn coluna(&self, k: usize) -> Option<&str> {
@@ -1288,6 +1313,7 @@ pub fn executar(pedido: &Pedido, p: &Planilha) -> Result<Resultado, String> {
         Tipo::AjusteDistribuicao => crate::analise_simulacao::ajuste(pedido, p)?,
         Tipo::Superficie => crate::doe::superficie(pedido, p)?,
         Tipo::Desejabilidade => crate::doe::desejabilidade(pedido, p)?,
+        Tipo::RealSimulado => crate::gemeo::comparar(pedido, p)?,
         Tipo::Dispersao => {
             let (a, b) = (col(0)?, col(1)?);
             let (x, y) = pares(p, a, b);

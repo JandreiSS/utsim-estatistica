@@ -127,3 +127,74 @@ fn colar_cabecalho_trocar_e_apagar() {
         }
     }
 }
+
+/// O projeto Gêmeo Digital: a janela de abrir a gravação, a planilha "real e simulado" do
+/// exemplo e o resultado da comparação.
+#[test]
+fn gemeo_janela_planilha_e_resultado() {
+    use utsim_estatistica_app::app::Dialogo;
+    use utsim_estatistica_app::gemeo::{Abrir, Leitura};
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = App::new(Some(dir.path().join("cfg.json")));
+    app.abrir_apps = false;
+    assert!(
+        app.sessao
+            .criar(&dir.path().join("unidade"), "Linha 1", "Ana")
+    );
+    let gravacoes = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("examples")
+        .join("gemeo")
+        .join("gravacoes");
+    let abrir = Abrir {
+        gravacao: gravacoes.display().to_string(),
+        leitura: Leitura::RealSimulado,
+        ..Abrir::default()
+    };
+    let mut cap = Captura::new(Context::default(), vec2(1280.0, 820.0));
+    app.tela = Tela::Planilha;
+    app.dialogo = Some(Dialogo::Gemeo(abrir.clone()));
+    let mut fotos = vec![("estatistica_gemeo_abrir", cap.imagem(12, |ui| app.draw(ui)))];
+    app.dialogo = None;
+    assert!(app.abrir_gemeo(&abrir), "{}", app.sessao.mensagem);
+    fotos.push((
+        "estatistica_gemeo_planilha",
+        cap.imagem(3, |ui| app.draw(ui)),
+    ));
+    let ped = Pedido::novo(Tipo::RealSimulado, &app.planilha);
+    app.dialogo = Some(Dialogo::Analise(ped.clone()));
+    fotos.push((
+        "estatistica_gemeo_formulario",
+        cap.imagem(3, |ui| app.draw(ui)),
+    ));
+    app.dialogo = None;
+    assert!(app.executar(&ped), "{}", app.sessao.mensagem);
+    fotos.push((
+        "estatistica_gemeo_resultado",
+        cap.imagem(3, |ui| app.draw(ui)),
+    ));
+    app.dialogo = Some(Dialogo::GemeoAoVivo {
+        endereco: utsim_estatistica_app::gemeo::PAINEL_PADRAO.into(),
+    });
+    fotos.push((
+        "estatistica_gemeo_ao_vivo",
+        cap.imagem(3, |ui| app.draw(ui)),
+    ));
+    for (nome, img) in &fotos {
+        let mut cores = std::collections::BTreeSet::new();
+        for y in (0..img.height).step_by(9) {
+            for x in (0..img.width).step_by(9) {
+                cores.insert(img.pixel(x, y));
+            }
+        }
+        assert!(cores.len() > 12, "{nome}: a tela quase não pintou nada");
+    }
+    if let Some(d) = std::env::var_os("UTSIM_CAPTURAS") {
+        let d = std::path::PathBuf::from(d);
+        std::fs::create_dir_all(&d).unwrap();
+        for (nome, img) in &fotos {
+            img.salvar_png(&d.join(format!("{nome}.png"))).unwrap();
+        }
+    }
+}

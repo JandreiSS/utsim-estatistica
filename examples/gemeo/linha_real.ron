@@ -1,0 +1,14 @@
+// A "fábrica" do exemplo: a mesma linha com a máquina mais lenta (ciclo médio de 0,85).
+// Ela faz o papel da planta na gravação de exemplo; numa fábrica de verdade este arquivo
+// não existe, e as leituras vêm dos sensores pelo gêmeo.
+Model(
+    name: "linha (planta)",
+    run: (stop_time: 1000000.0, warmup: 0.0, seed: 11, replications: 1),
+    objects: [
+        (name: "chegada", kind: Source(interarrival: Exp(mean: 1.0)), position: (0.0, 0.0, 0.0)),
+        (name: "fila",    kind: Queue(),                              position: (3.0, 0.0, 0.0)),
+        (name: "maquina", kind: Processor(process: Exp(mean: 0.85)),  position: (6.0, 0.0, 0.0)),
+        (name: "saida",   kind: Sink,                                 position: (9.0, 0.0, 0.0)),
+    ],
+    connections: [("chegada", "fila"), ("fila", "maquina"), ("maquina", "saida")],
+)

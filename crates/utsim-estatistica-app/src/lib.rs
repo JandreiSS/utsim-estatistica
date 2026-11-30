@@ -12,8 +12,11 @@
 //! E3: planos de experimento, superfície e desejabilidade (`doe`), a rodada do plano no
 //! modelo e o pedido `planejar_experimento` de outro app (`atender`).
 //!
+//! Projeto Gêmeo Digital: a gravação do gêmeo e o painel local dele como planilha de
+//! origem "Real", e o real contra o simulado do mesmo modelo (`gemeo`).
+//!
 //! Os módulos sem janela (`planilha`, `calculadora`, `importar`, `analise`, `relatorio`,
-//! `projeto`, `qualidade`, `simulacao`, `modelo`) são testados sem renderizador.
+//! `projeto`, `qualidade`, `simulacao`, `modelo`, `gemeo`) são testados sem renderizador.
 
 pub mod analise;
 pub mod analise_simulacao;
@@ -23,6 +26,7 @@ pub mod calculadora;
 pub mod documento;
 pub mod doe;
 pub mod exportar;
+pub mod gemeo;
 pub mod grade;
 pub mod importar;
 pub mod johnson;

@@ -31,7 +31,7 @@ pub const COL_CENARIO: &str = "cenario";
 pub const BASE: &str = "base";
 
 /// Número com todos os algarismos e vírgula decimal (o leitor da planilha aceita).
-fn num(v: f64) -> String {
+pub(crate) fn num(v: f64) -> String {
     if v.is_finite() {
         format!("{v}").replace('.', ",")
     } else {

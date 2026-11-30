@@ -1,0 +1,9 @@
+{
+  "formato": 1,
+  "inicio_ms": 1793001600000,
+  "config": "// O arquivo do gêmeo da linha: que sensor fala de que objeto, e o tamanho das janelas.\n// Todas as conexões só leem; nada é escrito no equipamento.\nTwin(\n    model: \"linha.ron\",\n    clock: Tag(source: \"clp\", tag: \"UTSim/linha/TempoSimulado\"),\n    sources: [\n        (name: \"clp\", kind: OpcUa(endpoint: \"opc.tcp://127.0.0.1:4840/\",\n                                  namespace: \"urn:utsim:emulacao\", interval_ms: 50)),\n    ],\n    tags: [\n        (source: \"clp\", tag: \"UTSim/linha/maquina/Saidas\", object: \"maquina\", measure: Outputs),\n        (source: \"clp\", tag: \"UTSim/linha/maquina/Estado\", object: \"maquina\", measure: State),\n        (source: \"clp\", tag: \"UTSim/linha/fila/Conteudo\",  object: \"fila\",    measure: Content),\n    ],\n    // Janelas de 200 depois de 400 de aquecimento; o modelo é lido 50 vezes por janela,\n    // como o sensor (uma leitura a cada 4).\n    shadow: (window: 200.0, replications: 20, warmup: 400.0, samples_per_window: 50),\n    record: (anonymize_people: true, keep_days: 30),\n)\n",
+  "modelo": "linha.ron",
+  "hash_modelo": "fnv64:c19e213b3977b937",
+  "anonimizado": true,
+  "retencao_dias": 30
+}

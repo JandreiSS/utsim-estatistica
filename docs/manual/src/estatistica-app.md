@@ -1,6 +1,6 @@
 # UTSim Estatística
 
-O UTSim Estatística é o aplicativo de análise estatística da família UTSim, com janela própria. Ele trabalha com planilhas de dados digitados, importados de CSV ou xlsx, ou vindos da simulação, faz as análises mais usadas no dia a dia da engenharia e grava relatórios em HTML e PDF. Funciona sem internet e sem servidor. Esta versão cobre as etapas E1 e E2 de `docs/plano_estatistica.md`.
+O UTSim Estatística é o aplicativo de análise estatística da família UTSim, com janela própria. Ele trabalha com planilhas de dados digitados, importados de CSV ou xlsx, vindos da simulação ou da fábrica real (pela gravação do gêmeo digital), faz as análises mais usadas no dia a dia da engenharia e grava relatórios em HTML e PDF. Funciona sem internet e sem servidor. Esta versão cobre as etapas E1 e E2 de `docs/plano_estatistica.md`.
 
 Pela linha de comando, `utsim-estatistica` abre a janela. Com `utsim-estatistica --utsim-abrir=<arquivo.csv ou .xlsx>` (a convenção da família, usada por exemplo pelo "Analisar no UTSim Estatística" das missões do UTSim Ensino), o app já abre numa planilha nova com o arquivo: na última unidade usada, onde a planilha é gravada; sem unidade conhecida, num estudo em branco, para salvar depois.
 
@@ -134,6 +134,42 @@ O ajuste de distribuição e a precisão propõem uma mudança no modelo: a dist
 2. o Estatística toma a trava do modelo: enquanto ele estiver aberto aqui, o UTSim e os outros apps só leem. Se outra pessoa ou outro app já edita, o modelo abre só para leitura e a tela diz quem edita e desde quando ("Tentar editar" tenta de novo);
 3. "Aplicar ao modelo…" escolhe o campo e aplica. Cada aplicação é um passo de desfazer na tela Modelo, que mostra os passos, os campos de distribuição e as replicações;
 4. "Gravar no modelo" grava o arquivo inteiro de uma vez. "Fechar" solta a trava; o que não foi gravado se perde.
+
+## A fábrica real (menu Gêmeo)
+
+O Estatística trabalha de três jeitos. **Sozinho**, com dados digitados ou importados, sem projeto nenhum. **Ligado a um projeto simulado**, com as replicações e os experimentos do modelo (menu Simulação). E **ligado a um projeto Gêmeo Digital**, em que a fábrica real tem sensores e o gêmeo (`utsim gemeo`) mostra no modelo como ela está agora. Neste terceiro jeito, os dados da fábrica entram como planilha de origem "Real".
+
+O app nunca fala com o equipamento. Ele lê os arquivos que o gêmeo gravou e o painel que o gêmeo serve nesta máquina. Quem fala com a fábrica é o gêmeo, e ele só lê.
+
+### Abrir gravação do gêmeo
+
+O gêmeo, rodando com `--gravar pasta`, cria uma pasta por sessão com o `sessao.json` (o mapeamento sensor → objeto e o modelo) e as leituras, uma por linha. "Abrir gravação do gêmeo" pede essa pasta, ou a pasta de todas as gravações (vale a sessão mais nova), e o que abrir:
+
+- **KPIs por janela:** uma linha por janela de tempo fechada, com as colunas `janela`, `inicio`, `fim` e uma por indicador (`maquina.vazao`, `maquina.utilizacao`, `maquina.quebra`, `fila.wip`, `objeto.chegadas`). São os mesmos números que o gêmeo comparou com o modelo durante a sessão;
+- **leituras dos sensores:** uma linha por leitura, com `t` (o tempo do gêmeo), `data_hora`, `fonte`, `tag`, `objeto`, `medida`, `valor`, `texto` (quando a leitura não é número), `estado` (rodando, parado ou quebrado) e `qualidade`. O filtro deixa só os tags ou objetos que contêm um texto. Uma planilha leva até 100 000 leituras; com mais, a origem diz quantas ficaram de fora;
+- **real e simulado:** as janelas reais e as janelas das replicações do mesmo modelo, em formato longo: `origem` (`real` ou `simulado`), `replicacao`, `janela` e os indicadores. O modelo roda pela biblioteca do simulador, lido como um sensor leria e cortado nas mesmas janelas. O arquivo do modelo é o que a gravação aponta, quando ele está por perto; senão, escolha o `.ron`. As replicações são as da sombra do gêmeo, ou o número escrito na janela.
+
+A planilha fica com a origem "Real", a pasta da sessão e o SHA-256 dos arquivos de leituras. A origem avisa quando o modelo mudou desde a gravação e quando a sessão ainda estava sendo gravada (a última linha, pela metade, fica de fora). Pessoas já vêm anonimizadas na gravação.
+
+A pasta `examples/gemeo/` traz uma linha (`linha.ron`), o arquivo do gêmeo (`linha.gemeo.ron`) e uma gravação pronta em `gravacoes/`, feita com uma "fábrica" de máquina mais lenta que o modelo (`linha_real.ron`). Serve para experimentar sem fábrica e sem rede.
+
+### Comparar real e simulado
+
+Sobre a planilha "real e simulado", escolha os indicadores (já vêm todos), a confiança e a meia-largura relativa que você gostaria de ter. Para cada indicador, o resultado responde três perguntas:
+
+- **As médias diferem?** Janelas seguidas de um sistema com fila se parecem, então o erro-padrão da média real usa um número efetivo de janelas, `n(1 − r)/(1 + r)`, tirado da autocorrelação de atraso 1 (`r`). A média simulada vem das médias por replicação, que são independentes. A tabela mostra a diferença real − simulado, o intervalo de confiança e o p. Com vários indicadores, a coluna "difere" segue Benjamini-Hochberg;
+- **As distribuições diferem?** O teste de Kolmogorov-Smirnov de duas amostras compara todas as janelas reais com todas as simuladas (posição, dispersão e forma), com os tamanhos efetivos dos dois lados;
+- **Com que precisão?** A meia-largura do intervalo de cada média, o erro do modelo `(simulado − real)/real` com o seu intervalo e quantas janelas reais a meia-largura desejada pede.
+
+Os gráficos mostram as caixas do real e do simulado e o indicador real janela a janela, com a média simulada como referência. Com poucas janelas os testes têm pouco poder: "não difere" não prova que o modelo está certo. Para afirmar que o modelo serve dentro de uma margem, use a Equivalência (TOST).
+
+### Acompanhar o painel ao vivo
+
+Com o gêmeo rodando nesta máquina com `--painel 8080`, "Acompanhar o painel ao vivo" lê as janelas que ele já fechou e abre a planilha Real. Depois, a cada 5 s, as janelas novas entram no fim dela, e a planilha é gravada. O acompanhamento para quando você abre outra planilha, escolhe "Parar de acompanhar" ou o painel deixa de responder três vezes seguidas. Só o endereço desta máquina (`127.0.0.1`) é aceito.
+
+### Dados reais nas cartas e na capacidade
+
+Os atalhos "Carta de controle no UTSim Qualidade" e "Capacidade no UTSim Qualidade" abrem a janela do menu Qualidade com a coluna dos dados reais já marcada. Um indicador por janela vira carta de individuais; as leituras de um tag de medição (abra as leituras com o filtro do tag e use a coluna `valor`) servem à capacidade, com os limites de especificação digitados no Qualidade. O pedido leva a origem dos dados (`real`, `simulado`, `importado` ou `manual`) e a descrição dela, para o Qualidade mostrar junto do estudo.
 
 ## Gráficos
 

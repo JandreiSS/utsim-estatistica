@@ -1,0 +1,13 @@
+// O modelo do gêmeo: uma linha com chegadas a cada 1,0 em média e uma máquina com ciclo
+// médio de 0,6 (ocupação esperada de 60 %). É o que o engenheiro acredita que a fábrica faz.
+Model(
+    name: "linha",
+    run: (stop_time: 4400.0, warmup: 400.0, seed: 4, replications: 20),
+    objects: [
+        (name: "chegada", kind: Source(interarrival: Exp(mean: 1.0)), position: (0.0, 0.0, 0.0)),
+        (name: "fila",    kind: Queue(),                              position: (3.0, 0.0, 0.0)),
+        (name: "maquina", kind: Processor(process: Exp(mean: 0.6)),   position: (6.0, 0.0, 0.0)),
+        (name: "saida",   kind: Sink,                                 position: (9.0, 0.0, 0.0)),
+    ],
+    connections: [("chegada", "fila"), ("fila", "maquina"), ("maquina", "saida")],
+)

@@ -100,6 +100,12 @@ pub enum Dialogo {
     DoeCriar(crate::doe::Criar),
     /// DOE > Rodar o plano no modelo.
     DoeRodar(crate::doe::Rodar),
+    /// Gêmeo > Abrir gravação do gêmeo: a pasta e o que ler dela.
+    Gemeo(crate::gemeo::Abrir),
+    /// Gêmeo > Acompanhar o painel ao vivo: o endereço do painel nesta máquina.
+    GemeoAoVivo {
+        endereco: String,
+    },
     /// Abrir outra planilha com mudanças não gravadas na aberta.
     TrocarPlanilha {
         id: String,
@@ -109,6 +115,17 @@ pub enum Dialogo {
         titulo: String,
         resultado: crate::analise::Resultado,
     },
+}
+
+/// O painel do gêmeo acompanhado ao vivo: o app lê o relatório do painel desta máquina de
+/// tempos em tempos e põe as janelas novas no fim da planilha.
+pub struct AoVivo {
+    pub endereco: String,
+    /// A planilha (id) que recebe as janelas; vazio até a primeira leitura abrir uma.
+    pub planilha: String,
+    proxima: std::time::Instant,
+    lendo: Option<Receiver<Result<utsim_gemeo::panel::Report, String>>>,
+    falhas: u32,
 }
 
 /// O resultado mostrado.
@@ -152,6 +169,10 @@ pub struct App {
     pub modelo: Option<ModeloAberto>,
     /// Uma simulação rodando em segundo plano: o arquivo e o canal do resultado.
     pub simulando: Option<(PathBuf, Receiver<Result<Planilha, String>>)>,
+    /// Uma gravação do gêmeo sendo lida em segundo plano: a pasta e o canal do resultado.
+    pub lendo_gemeo: Option<(PathBuf, Receiver<Result<Planilha, String>>)>,
+    /// O painel do gêmeo acompanhado ao vivo.
+    pub ao_vivo: Option<AoVivo>,
     /// O pedido de outro app (`--utsim-pedido`), respondido ao fechar.
     pub recebido: Option<crate::atender::Recebido>,
     versao_lida: u64,
@@ -197,6 +218,8 @@ impl App {
             varrido: None,
             modelo: None,
             simulando: None,
+            lendo_gemeo: None,
+            ao_vivo: None,
             recebido: None,
             versao_lida: u64::MAX,
             historico_lido: None,
@@ -579,6 +602,251 @@ impl App {
         self.sessao
             .avisar(fx("app-simulando", &[("caminho", vx(&caminho.display()))]));
         self.simulando = Some((caminho, rx));
+    }
+
+    // --- gêmeo digital -------------------------------------------------------------------
+
+    /// Mostra a planilha que veio do gêmeo e grava no estudo. A planilha aberta, se tem
+    /// mudanças, é gravada antes de sair da tela. Devolve as linhas e as colunas.
+    fn mostrar_planilha_do_gemeo(&mut self, mut p: Planilha) -> Option<(usize, usize)> {
+        if self.alterada && !self.gravar_planilha() {
+            return None;
+        }
+        let tamanho = (p.linhas(), p.colunas.len());
+        p.adicionar_linhas(5);
+        self.planilha = p;
+        self.alterada = true;
+        self.coluna_sel = None;
+        self.grade = crate::grade::Grade::default();
+        self.tela = Tela::Planilha;
+        self.gravar_planilha().then_some(tamanho)
+    }
+
+    fn receber_gravacao(&mut self, caminho: &Path, r: Result<Planilha, String>) -> bool {
+        match r {
+            Ok(p) => match self.mostrar_planilha_do_gemeo(p) {
+                Some((l, c)) => {
+                    self.sessao.avisar(fx(
+                        "gemeo-gravacao_aberta",
+                        &[
+                            ("caminho", vx(&caminho.display())),
+                            ("l", vx(&l)),
+                            ("c", vx(&c)),
+                        ],
+                    ));
+                    true
+                }
+                None => false,
+            },
+            Err(e) => {
+                self.sessao.falhar(e);
+                false
+            }
+        }
+    }
+
+    /// Lê a gravação do gêmeo e abre a planilha de origem "Real" (espera terminar). Com
+    /// erro, a planilha aberta fica como estava.
+    pub fn abrir_gemeo(&mut self, a: &crate::gemeo::Abrir) -> bool {
+        if self.sessao.unidade.is_none() {
+            self.sessao.falhar(tx("app-abra_uma_unidade_no_inicio"));
+            return false;
+        }
+        let caminho = PathBuf::from(a.gravacao.trim().trim_matches('"'));
+        let r = crate::gemeo::abrir(a);
+        self.receber_gravacao(&caminho, r)
+    }
+
+    /// Como [`App::abrir_gemeo`], num fio à parte (a janela segue respondendo).
+    pub fn gemeo_em_fundo(&mut self, a: crate::gemeo::Abrir) {
+        if self.sessao.unidade.is_none() {
+            self.sessao.falhar(tx("app-abra_uma_unidade_no_inicio"));
+            return;
+        }
+        if self.lendo_gemeo.is_some() {
+            return;
+        }
+        let caminho = PathBuf::from(a.gravacao.trim().trim_matches('"'));
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::gemeo::abrir(&a));
+        });
+        self.sessao
+            .avisar(fx("gemeo-lendo", &[("caminho", vx(&caminho.display()))]));
+        self.lendo_gemeo = Some((caminho, rx));
+    }
+
+    fn receber_gemeo(&mut self, ctx: &egui::Context) {
+        let Some((caminho, rx)) = self.lendo_gemeo.take() else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(r) => {
+                self.receber_gravacao(&caminho, r);
+            }
+            Err(TryRecvError::Empty) => {
+                self.lendo_gemeo = Some((caminho, rx));
+                ctx.request_repaint_after(std::time::Duration::from_millis(200));
+            }
+            Err(TryRecvError::Disconnected) => {
+                self.sessao.falhar(tx("gemeo-a_leitura_parou"));
+            }
+        }
+    }
+
+    /// O relatório do painel do gêmeo chegou (ou o erro da leitura). Se a planilha aberta já
+    /// é a deste painel, as janelas novas entram no fim dela; senão, abre uma planilha de
+    /// origem "Real" com as janelas fechadas até agora. Nos dois casos a planilha é gravada.
+    /// Devolve `false` quando nada foi lido (erro, ou painel ainda sem janela).
+    pub fn receber_painel(
+        &mut self,
+        endereco: &str,
+        r: Result<utsim_gemeo::panel::Report, String>,
+    ) -> bool {
+        let r = match r {
+            Ok(r) => r,
+            Err(e) => {
+                self.sessao.falhar(e);
+                return false;
+            }
+        };
+        let url = crate::gemeo::endereco_do_painel(endereco);
+        if crate::gemeo::painel_de(&self.planilha) == Some(url.as_str()) {
+            let n = crate::gemeo::acrescentar_janelas(&mut self.planilha, &r);
+            if n > 0 {
+                self.planilha.adicionar_linhas(5);
+                self.alterada = true;
+                if self.gravar_planilha() {
+                    self.sessao
+                        .avisar(fx("gemeo-ao_vivo_novas", &[("n", vx(&n))]));
+                }
+            }
+            return true;
+        }
+        if self.sessao.unidade.is_none() {
+            self.sessao.falhar(tx("app-abra_uma_unidade_no_inicio"));
+            return false;
+        }
+        match crate::gemeo::do_painel(&r, endereco) {
+            Ok(p) => match self.mostrar_planilha_do_gemeo(p) {
+                Some((l, _)) => {
+                    self.sessao.avisar(fx(
+                        "gemeo-ao_vivo_ligado",
+                        &[("endereco", vx(&url)), ("l", vx(&l))],
+                    ));
+                    true
+                }
+                None => false,
+            },
+            Err(e) => {
+                self.sessao.falhar(e);
+                false
+            }
+        }
+    }
+
+    /// Começa a acompanhar o painel do gêmeo desta máquina: lê agora e depois a cada
+    /// [`crate::gemeo::INTERVALO_AO_VIVO`], enquanto a planilha do painel estiver aberta.
+    pub fn acompanhar_painel(&mut self, endereco: &str) {
+        self.ao_vivo = Some(AoVivo {
+            endereco: endereco.trim().to_string(),
+            planilha: String::new(),
+            proxima: std::time::Instant::now(),
+            lendo: None,
+            falhas: 0,
+        });
+    }
+
+    pub fn parar_ao_vivo(&mut self) {
+        if self.ao_vivo.take().is_some() {
+            self.sessao.avisar(tx("gemeo-ao_vivo_desligado"));
+        }
+    }
+
+    fn receber_ao_vivo(&mut self, ctx: &egui::Context) {
+        let Some(mut v) = self.ao_vivo.take() else {
+            return;
+        };
+        // O usuário abriu outra planilha: o acompanhamento acaba, sem mexer nela.
+        if !v.planilha.is_empty() && self.planilha.id != v.planilha {
+            self.sessao.avisar(tx("gemeo-ao_vivo_desligado"));
+            return;
+        }
+        let agora = std::time::Instant::now();
+        if let Some(rx) = v.lendo.take() {
+            match rx.try_recv() {
+                // Com uma célula em edição, a leitura espera o próximo quadro.
+                Ok(r) if self.grade.editando.is_some() => {
+                    let (tx, novo) = std::sync::mpsc::channel();
+                    let _ = tx.send(r);
+                    v.lendo = Some(novo);
+                }
+                Ok(Ok(r)) if r.janelas.is_empty() && v.planilha.is_empty() => {
+                    // O gêmeo acabou de começar: espera a primeira janela fechar.
+                    self.sessao.avisar(tx("gemeo-painel_sem_janelas"));
+                    v.proxima = agora + crate::gemeo::INTERVALO_AO_VIVO;
+                }
+                Ok(r) => {
+                    let erro = r.as_ref().err().cloned();
+                    if self.receber_painel(&v.endereco, r) {
+                        v.falhas = 0;
+                        v.planilha = self.planilha.id.clone();
+                    } else {
+                        v.falhas += 1;
+                        // Sem a primeira leitura, ou três falhas seguidas: para.
+                        if v.planilha.is_empty() || v.falhas >= 3 {
+                            if let Some(e) = erro {
+                                self.sessao
+                                    .falhar(fx("gemeo-ao_vivo_parou", &[("erro", vx(&e))]));
+                            }
+                            return;
+                        }
+                    }
+                    v.proxima = agora + crate::gemeo::INTERVALO_AO_VIVO;
+                }
+                Err(TryRecvError::Empty) => v.lendo = Some(rx),
+                Err(TryRecvError::Disconnected) => {
+                    v.proxima = agora + crate::gemeo::INTERVALO_AO_VIVO;
+                }
+            }
+        } else if agora >= v.proxima {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let endereco = v.endereco.clone();
+            std::thread::spawn(move || {
+                let _ = tx.send(crate::gemeo::ler_painel(&endereco));
+            });
+            v.lendo = Some(rx);
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(500));
+        self.ao_vivo = Some(v);
+    }
+
+    /// Abre a janela do UTSim Qualidade com a coluna dos dados reais já marcada: a coluna
+    /// selecionada, se é de números, senão `valor` (leituras) ou o primeiro indicador.
+    fn qualidade_dos_dados_reais(&mut self, f: Ferramenta) {
+        let p = &self.planilha;
+        let mut m = vec![false; p.colunas.len()];
+        let numerica = |c: &usize| {
+            p.colunas
+                .get(*c)
+                .is_some_and(|x| x.tipo == crate::planilha::Tipo::Numero)
+        };
+        let medida = self
+            .coluna_sel
+            .filter(numerica)
+            .or_else(|| p.indice("valor").filter(numerica))
+            .or_else(|| {
+                crate::gemeo::indicadores(p)
+                    .first()
+                    .and_then(|n| p.indice(n))
+            });
+        if let Some(c) = medida {
+            m[c] = true;
+        }
+        self.dialogo = Some(Dialogo::Qualidade {
+            ferramenta: f,
+            marcadas: m,
+        });
     }
 
     /// Confere as respostas dos pedidos ao Qualidade. Uma resposta concluída abre na
@@ -1157,20 +1425,22 @@ impl App {
         match crate::qualidade::gravar_csv(&raiz, &nome, &texto) {
             Ok(c) => {
                 let pasta = crate::qualidade::pasta_pedidos(&raiz, &self.autor());
-                let aberto = crate::qualidade::pedido(f, &c, &raiz, sub).and_then(|mut p| {
-                    let arquivo = p.gravar(&pasta).map_err(|e| e.to_string())?;
-                    // Com a abertura desligada (testes), o pedido fica esperando do mesmo jeito.
-                    if self.abrir_apps
-                        && let Err(e) =
-                            crate::qualidade::abrir(&utsim_troca::Pedido::argumentos(&arquivo))
-                    {
-                        // Sem o Qualidade aberto não vem resposta: o pedido não fica pendente.
-                        let _ = std::fs::remove_file(&arquivo);
-                        return Err(e);
-                    }
-                    self.aguardando.push(p);
-                    Ok(())
-                });
+                let origem = self.planilha.origem.clone();
+                let aberto =
+                    crate::qualidade::pedido(f, &c, &raiz, sub, &origem).and_then(|mut p| {
+                        let arquivo = p.gravar(&pasta).map_err(|e| e.to_string())?;
+                        // Com a abertura desligada (testes), o pedido fica esperando do mesmo jeito.
+                        if self.abrir_apps
+                            && let Err(e) =
+                                crate::qualidade::abrir(&utsim_troca::Pedido::argumentos(&arquivo))
+                        {
+                            // Sem o Qualidade aberto não vem resposta: o pedido não fica pendente.
+                            let _ = std::fs::remove_file(&arquivo);
+                            return Err(e);
+                        }
+                        self.aguardando.push(p);
+                        Ok(())
+                    });
                 let msg = match aberto {
                     Ok(()) => fx(
                         "app-csv_gravado_em_o_utsim",
@@ -1355,6 +1625,47 @@ impl App {
                         self.tela = Tela::Modelo;
                     }
                 });
+                ui.menu_button(tx("gemeo-menu"), |ui| {
+                    if ui
+                        .add_enabled(
+                            self.lendo_gemeo.is_none(),
+                            egui::Button::new(tx("gemeo-abrir_gravacao")),
+                        )
+                        .clicked()
+                    {
+                        self.dialogo = Some(Dialogo::Gemeo(crate::gemeo::Abrir::default()));
+                    }
+                    if self.ao_vivo.is_some() {
+                        if ui.button(tx("gemeo-parar_ao_vivo")).clicked() {
+                            self.parar_ao_vivo();
+                        }
+                    } else if ui.button(tx("gemeo-acompanhar_ao_vivo")).clicked() {
+                        self.dialogo = Some(Dialogo::GemeoAoVivo {
+                            endereco: crate::gemeo::painel_de(&self.planilha)
+                                .unwrap_or(crate::gemeo::PAINEL_PADRAO)
+                                .to_string(),
+                        });
+                    }
+                    ui.separator();
+                    for t in itens_do_menu(Grupo::Gemeo) {
+                        if ui.button(t.titulo()).clicked() {
+                            self.dialogo = Some(Dialogo::Analise(Pedido::novo(t, &self.planilha)));
+                        }
+                    }
+                    ui.separator();
+                    if ui
+                        .button(format!("{} ↗", tx("gemeo-carta_dos_dados_reais")))
+                        .clicked()
+                    {
+                        self.qualidade_dos_dados_reais(Ferramenta::Carta);
+                    }
+                    if ui
+                        .button(format!("{} ↗", tx("gemeo-capacidade_dos_dados_reais")))
+                        .clicked()
+                    {
+                        self.qualidade_dos_dados_reais(Ferramenta::Capacidade);
+                    }
+                });
                 ui.menu_button(tx("app-doe"), |ui| {
                     if ui.button(tx("app-criar_plano")).clicked() {
                         self.dialogo = Some(Dialogo::DoeCriar(crate::doe::Criar::default()));
@@ -1491,6 +1802,8 @@ impl App {
         self.sessao.atualizar_se_preciso(ui.ctx());
         self.sincronizar();
         self.receber_simulacao(ui.ctx());
+        self.receber_gemeo(ui.ctx());
+        self.receber_ao_vivo(ui.ctx());
         self.receber_respostas(ui.ctx());
         let agora = ui.ctx().input(|i| i.time);
         if let Some(m) = self.modelo.as_mut() {

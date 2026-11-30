@@ -180,18 +180,34 @@ pub fn localizar() -> Option<(PathBuf, PathBuf)> {
     Some((exe, dir))
 }
 
-/// O pedido `abrir_ferramenta` com o CSV gravado e, na carta, o tamanho do subgrupo.
+/// A origem dos dados como vai no pedido (`utsim_troca::origem`): o Qualidade mostra junto
+/// do estudo se são medições da fábrica ou saída de simulação.
+pub fn origem_do_pedido(o: &crate::planilha::Origem) -> &'static str {
+    use crate::planilha::Origem;
+    match o {
+        Origem::Manual => utsim_troca::origem::MANUAL,
+        Origem::Importado { .. } => utsim_troca::origem::IMPORTADO,
+        Origem::Simulado { .. } => utsim_troca::origem::SIMULADO,
+        Origem::Real { .. } => utsim_troca::origem::REAL,
+    }
+}
+
+/// O pedido `abrir_ferramenta` com o CSV gravado, a origem dos dados e, na carta, o tamanho
+/// do subgrupo.
 pub fn pedido(
     f: Ferramenta,
     csv: &Path,
     unidade: &Path,
     subgrupo: Option<usize>,
+    origem: &crate::planilha::Origem,
 ) -> Result<utsim_troca::Pedido, String> {
     let de = format!("estatistica {}", env!("CARGO_PKG_VERSION"));
     let mut p = utsim_troca::Pedido::abrir_ferramenta(&de, f.chave(), &[csv.to_path_buf()])
         .map_err(|e| e.to_string())?;
     p.contexto.unidade = Some(unidade.to_path_buf());
     p.entrada.subgrupo = subgrupo;
+    p.entrada.origem = Some(origem_do_pedido(origem).to_string());
+    p.entrada.origem_detalhe = Some(origem.texto());
     Ok(p)
 }
 

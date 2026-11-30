@@ -142,6 +142,8 @@ pub fn dialogos(app: &mut App, ctx: &egui::Context) {
         Dialogo::AplicarDist { .. } => tx("ui-dialogos-gravar_a_distribuicao_no_modelo").into(),
         Dialogo::DoeCriar(_) => tx("ui-dialogos-criar_plano_de_experimento").into(),
         Dialogo::DoeRodar(_) => tx("ui-dialogos-rodar_o_plano_no_modelo").into(),
+        Dialogo::Gemeo(_) => tx("gemeo-dlg_titulo").into(),
+        Dialogo::GemeoAoVivo { .. } => tx("gemeo-dlg_ao_vivo_titulo").into(),
         Dialogo::RespostaQualidade { titulo, .. } => titulo.clone(),
         Dialogo::TrocarPlanilha { .. } => tx("ui-dialogos-mudancas_nao_gravadas").into(),
     };
@@ -596,6 +598,107 @@ fn conteudo(app: &mut App, ui: &mut egui::Ui, d: &mut Dialogo) -> bool {
                     crate::simulacao::Leitura::Indicadores
                 };
                 app.simular_em_fundo(c, reps, leitura);
+                return true;
+            }
+            false
+        }
+        Dialogo::Gemeo(a) => {
+            use crate::gemeo::Leitura;
+            ui.label(tx("gemeo-dlg_pasta"));
+            utsim_ui_tema::arquivos::campo(
+                ui,
+                &mut a.gravacao,
+                utsim_ui_tema::arquivos::Tipo::Pasta,
+                tx("gemeo-dlg_escolha_a_pasta"),
+                &[],
+                400.0,
+            );
+            // A pasta só é olhada de novo quando o texto muda.
+            let visto = a.olhar().clone();
+            match &visto.sessao {
+                Some(s) => {
+                    ui.weak(fx("gemeo-dlg_sessao", &[("sessao", vx(s))]));
+                }
+                None if visto.existe => {
+                    ui.colored_label(
+                        egui::Color32::from_rgb(230, 160, 40),
+                        tx("gemeo-dlg_sem_sessao"),
+                    );
+                }
+                None => {}
+            }
+            ui.add_space(4.0);
+            ui.label(tx("gemeo-dlg_o_que_ler"));
+            ui.radio_value(
+                &mut a.leitura,
+                Leitura::Janelas,
+                tx("gemeo-dlg_kpis_por_janela"),
+            );
+            ui.radio_value(&mut a.leitura, Leitura::Leituras, tx("gemeo-dlg_leituras"));
+            ui.radio_value(
+                &mut a.leitura,
+                Leitura::RealSimulado,
+                tx("gemeo-dlg_real_e_simulado"),
+            );
+            match a.leitura {
+                Leitura::Janelas => {}
+                Leitura::Leituras => {
+                    ui.horizontal(|ui| {
+                        ui.label(tx("gemeo-dlg_filtro"));
+                        ui.add(egui::TextEdit::singleline(&mut a.filtro).desired_width(140.0));
+                    });
+                }
+                Leitura::RealSimulado => {
+                    ui.label(tx("gemeo-dlg_modelo"));
+                    utsim_ui_tema::arquivos::campo(
+                        ui,
+                        &mut a.modelo,
+                        utsim_ui_tema::arquivos::Tipo::Abrir,
+                        tx("ui-dialogos-escolha_o_modelo_do_utsim"),
+                        &[utsim_ui_tema::arquivos::RON],
+                        400.0,
+                    );
+                    if a.modelo.trim().is_empty()
+                        && let Some(m) = &visto.modelo
+                    {
+                        ui.weak(fx(
+                            "gemeo-dlg_modelo_achado",
+                            &[("modelo", vx(&m.display()))],
+                        ));
+                    }
+                    ui.horizontal(|ui| {
+                        ui.label(tx("gemeo-dlg_replicacoes"));
+                        ui.add(egui::TextEdit::singleline(&mut a.replicacoes).desired_width(60.0));
+                    });
+                }
+            }
+            ui.add_space(4.0);
+            ui.weak(tx("gemeo-dlg_so_leitura"));
+            // As leituras abrem também de um `.jsonl` solto.
+            let pronto = app.lendo_gemeo.is_none()
+                && (visto.sessao.is_some() || (visto.arquivo && a.leitura == Leitura::Leituras));
+            if ui
+                .add_enabled(pronto, egui::Button::new(tx("gemeo-dlg_abrir")))
+                .clicked()
+            {
+                app.gemeo_em_fundo(a.clone());
+                return true;
+            }
+            false
+        }
+        Dialogo::GemeoAoVivo { endereco } => {
+            ui.label(tx("gemeo-dlg_endereco"));
+            ui.add(egui::TextEdit::singleline(endereco).desired_width(300.0));
+            ui.add_space(4.0);
+            ui.weak(tx("gemeo-dlg_ao_vivo_explica"));
+            if ui
+                .add_enabled(
+                    !endereco.trim().is_empty(),
+                    egui::Button::new(tx("gemeo-dlg_acompanhar")),
+                )
+                .clicked()
+            {
+                app.acompanhar_painel(endereco);
                 return true;
             }
             false

@@ -67,6 +67,7 @@ fn cada_item_do_menu_roda_sobre_dados_importados() {
         Grupo::Simulacao,
         Grupo::Graficos,
         Grupo::Doe,
+        Grupo::Gemeo,
     ] {
         for t in itens_do_menu(g) {
             let mut ped = Pedido::novo(t, &p);
@@ -98,6 +99,42 @@ fn cada_item_do_menu_roda_sobre_dados_importados() {
                     ped.valores[1] = lista(&["tempo"]);
                 }
                 _ => {}
+            }
+            if t == Tipo::RealSimulado {
+                // Os dois lados na mesma planilha: 6 janelas reais e 2 replicações de 3.
+                let mut q = p.clone();
+                let texto = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+                q.colunas = vec![
+                    utsim_estatistica_app::planilha::Coluna::nova(
+                        "origem",
+                        TipoColuna::Texto,
+                        texto(&[
+                            "real", "real", "real", "real", "real", "real", "simulado", "simulado",
+                            "simulado", "simulado", "simulado", "simulado",
+                        ]),
+                    ),
+                    utsim_estatistica_app::planilha::Coluna::nova(
+                        "replicacao",
+                        TipoColuna::Numero,
+                        texto(&["", "", "", "", "", "", "1", "1", "1", "2", "2", "2"]),
+                    ),
+                    utsim_estatistica_app::planilha::Coluna::nova(
+                        "vazao",
+                        TipoColuna::Numero,
+                        texto(&[
+                            "31", "32", "35", "35.5", "37", "38", "30", "33", "36", "31", "34",
+                            "39",
+                        ]),
+                    ),
+                ];
+                let ped = Pedido::novo(t, &q);
+                assert_eq!(ped.valores[0], lista(&["vazao"]));
+                assert_eq!(ped.valores[1], col("origem"));
+                assert_eq!(ped.valores[2], col("replicacao"));
+                let r = analise::executar(&ped, &q).unwrap_or_else(|e| panic!("{t:?}: {e}"));
+                assert_eq!(r.tabelas.len(), 3);
+                feitos += 1;
+                continue;
             }
             if t == Tipo::Friedman {
                 // Cada bloco precisa de um valor por tratamento: as médias por máquina e turno.
@@ -139,7 +176,8 @@ fn cada_item_do_menu_roda_sobre_dados_importados() {
     }
     assert_eq!(feitos, Tipo::TODOS.len());
     let u = app.sessao.unidade.as_ref().unwrap();
-    assert_eq!(projeto::historico(u).len(), Tipo::TODOS.len() - 1);
+    // O Friedman e o real contra o simulado rodaram fora do app, sobre outra planilha.
+    assert_eq!(projeto::historico(u).len(), Tipo::TODOS.len() - 2);
 }
 
 #[test]

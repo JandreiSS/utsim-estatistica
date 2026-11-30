@@ -55,9 +55,19 @@ pub enum Origem {
         #[serde(default)]
         hash: String,
     },
-    /// Medição da fábrica.
+    /// Medição da fábrica. Vinda do gêmeo digital, guarda a pasta da gravação (ou o
+    /// endereço do painel local), o modelo do gêmeo e o SHA-256 dos arquivos de leituras;
+    /// os três ficam vazios numa planilha gravada antes disso.
     #[serde(rename = "real")]
-    Real { detalhe: String },
+    Real {
+        detalhe: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        gravacao: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        modelo: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        hash: String,
+    },
 }
 
 impl Origem {
@@ -86,7 +96,32 @@ impl Origem {
                 "planilha-simulado",
                 &[("modelo", vx(&modelo)), ("detalhe", vx(&detalhe))],
             ),
-            Origem::Real { detalhe } => fx("planilha-real", &[("detalhe", vx(&detalhe))]),
+            Origem::Real {
+                detalhe, gravacao, ..
+            } if gravacao.is_empty() => fx("planilha-real", &[("detalhe", vx(&detalhe))]),
+            // O painel do gêmeo não tem arquivo para dar hash.
+            Origem::Real {
+                detalhe,
+                gravacao,
+                hash,
+                ..
+            } if hash.is_empty() => fx(
+                "gemeo-origem_painel",
+                &[("gravacao", vx(&gravacao)), ("detalhe", vx(&detalhe))],
+            ),
+            Origem::Real {
+                detalhe,
+                gravacao,
+                hash,
+                ..
+            } => fx(
+                "gemeo-origem",
+                &[
+                    ("gravacao", vx(&gravacao)),
+                    ("detalhe", vx(&detalhe)),
+                    ("hash", vx(&curto(hash))),
+                ],
+            ),
         }
     }
 }

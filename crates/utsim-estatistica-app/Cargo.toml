@@ -2,7 +2,7 @@
 name = "utsim-estatistica-app"
 description = "UTSim Estatística: planilha, análises estatísticas, gráficos e relatórios sobre dados da simulação, reais ou digitados (janela nativa)"
 # Own version and tag (`es-v<version>`), apart from the simulator (docs/plano_estatistica.md).
-version = "0.10.0"
+version = "0.11.0"
 edition.workspace = true
 # eframe 0.36 needs Rust 1.95.
 rust-version = "1.95"
@@ -35,6 +35,8 @@ utsim-core.workspace = true
 utsim-model.workspace = true
 utsim-edit.workspace = true
 utsim-fit.workspace = true
+# O projeto Gêmeo Digital: a gravação do gêmeo como planilha "Real" e o real contra o simulado.
+utsim-gemeo.workspace = true
 ron.workspace = true
 # Simulated measurements of the node characteristics (the same source as UTSim Qualidade).
 utsim-qualidade-core = { workspace = true }
