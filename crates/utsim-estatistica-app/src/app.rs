@@ -1482,8 +1482,7 @@ impl App {
             linhas: &linhas,
             grupos: &grupos,
         }
-        .mostrar(ui, &mut self.tela);
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+        .mostrar_com_pe(ui, &mut self.tela, |ui| {
             self.sessao.seletor_de_idioma(ui);
         });
     }
