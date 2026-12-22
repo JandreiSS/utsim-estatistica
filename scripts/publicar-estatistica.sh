@@ -51,7 +51,7 @@ fi
     --saida "$SAIDA" \
     --produto estatistica \
     --nome "UTSim Estatística" \
-    --descricao "Análise estatística da família UTSim" \
+    --descricao "Análise estatística de planilhas, simulações e dados da fábrica" \
     --subtitulo "Análise estatística" \
     --autor "UTSim" \
     --cor "#1FB5A3" \
